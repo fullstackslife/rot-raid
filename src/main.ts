@@ -26,6 +26,7 @@ const pauseBtn = requireElement<HTMLButtonElement>('#pause-btn');
 const liveStatus = requireElement<HTMLDivElement>('#live-status');
 
 const sound = new Sound(readMuted());
+sound.preload();
 const input = new InputController(stickZone, stickKnob);
 let game: RotRaidGame;
 
@@ -244,10 +245,11 @@ overlay.addEventListener('click', (event) => {
     return;
   }
   sound.unlock();
-  sound.ui();
   if (button.dataset.action === 'start') {
+    // startRun plays the confirm sound itself.
     game.startRun();
   } else if (button.dataset.action === 'resume') {
+    sound.ui();
     game.resume();
   }
 });
@@ -285,28 +287,21 @@ window.addEventListener('keydown', (event) => {
   }
 
   if (code === 'Enter' || code === 'Space') {
-    if (game.phase === 'title') {
+    if (game.phase === 'title' || game.phase === 'won' || game.phase === 'lost') {
       event.preventDefault();
       sound.unlock();
-      sound.ui();
       game.startRun();
     } else if (game.phase === 'paused') {
       event.preventDefault();
       sound.unlock();
       sound.ui();
       game.resume();
-    } else if (game.phase === 'won' || game.phase === 'lost') {
-      event.preventDefault();
-      sound.unlock();
-      sound.ui();
-      game.startRun();
     }
     return;
   }
 
   if (code === 'KeyR' && (game.phase === 'won' || game.phase === 'lost')) {
     sound.unlock();
-    sound.ui();
     game.startRun();
   }
 });

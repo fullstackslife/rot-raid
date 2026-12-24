@@ -546,7 +546,7 @@ export class RotRaidGame implements RenderState {
     this.player.vy = 0;
     this.input.clear();
     this.spawnConfetti(110);
-    this.sound.win();
+    this.sound.escape();
     this.callbacks.onPhaseChange('won', result);
     this.callbacks.onAnnounce?.(
       `Escaped with Wobblet. Score ${breakdown.total}${newBest ? '. New best.' : '.'}`,

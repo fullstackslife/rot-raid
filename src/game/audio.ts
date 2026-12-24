@@ -1,174 +1,294 @@
 /**
- * Tiny WebAudio synth. No audio files, no network requests, no external SDK.
- * The context is created only after a user gesture so mobile autoplay rules pass.
+ * Sample player for the vendored sound-kit MP3s in public/sounds.
+ * Sounds are fetched and decoded ahead of time so the first play does not stutter.
+ * The audio context is created only after a user gesture so mobile autoplay rules pass.
+ * A missing, blocked or undecodable file only silences that sound; the game keeps running.
  */
+
+export type SoundName =
+  | 'grab'
+  | 'steal'
+  | 'trap'
+  | 'hurt'
+  | 'escape'
+  | 'win'
+  | 'lose'
+  | 'click'
+  | 'confirm';
+
+/** Only these nine files are used. They are copied from fullstackslife/sound-kit. */
+export const SOUND_FILES: Record<SoundName, string> = {
+  grab: 'sounds/raid/grab.mp3',
+  steal: 'sounds/raid/steal.mp3',
+  trap: 'sounds/raid/trap.mp3',
+  hurt: 'sounds/raid/hurt.mp3',
+  escape: 'sounds/raid/escape.mp3',
+  win: 'sounds/raid/win.mp3',
+  lose: 'sounds/raid/lose.mp3',
+  click: 'sounds/ui/click.mp3',
+  confirm: 'sounds/ui/confirm.mp3',
+};
+
+/** Per-sound mix level. Shared master gain sits below 1 so layers never clip. */
+const GAINS: Record<SoundName, number> = {
+  grab: 0.5,
+  steal: 0.75,
+  trap: 0.7,
+  hurt: 0.8,
+  escape: 0.75,
+  win: 0.85,
+  lose: 0.85,
+  click: 0.4,
+  confirm: 0.55,
+};
+
+const MASTER_VOLUME = 0.9;
+
+function decodeAudio(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
+  return new Promise((resolve, reject) => {
+    try {
+      const maybe = ctx.decodeAudioData(data, resolve, reject);
+      if (maybe && typeof maybe.then === 'function') {
+        maybe.then(resolve, reject);
+      }
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
 export class Sound {
   muted: boolean;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private readonly volume = 0.24;
+  private readonly buffers = new Map<SoundName, AudioBuffer>();
+  private readonly raw = new Map<SoundName, ArrayBuffer>();
+  private readonly active = new Set<AudioBufferSourceNode>();
+  private preloadStarted = false;
+  private decoder: OfflineAudioContext | null = null;
+  private decoderTried = false;
 
   constructor(muted = false) {
     this.muted = muted;
   }
 
+  /** Start fetching and decoding every sound during page load. Safe to call more than once. */
+  preload(): void {
+    if (this.preloadStarted || typeof window === 'undefined' || typeof fetch !== 'function') {
+      return;
+    }
+    this.preloadStarted = true;
+    void this.loadSounds();
+  }
+
   unlock(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
     if (!this.ctx) {
-      const AudioCtor: typeof AudioContext | undefined =
-        window.AudioContext ??
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtor) {
+      try {
+        const AudioCtor: typeof AudioContext | undefined =
+          window.AudioContext ??
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtor) {
+          return;
+        }
+        this.ctx = new AudioCtor();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : MASTER_VOLUME;
+        this.master.connect(this.ctx.destination);
+      } catch {
+        this.ctx = null;
+        this.master = null;
         return;
       }
-      this.ctx = new AudioCtor();
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : this.volume;
-      this.master.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+      // Blocked autoplay rejects here; the game stays silent and keeps running.
+      this.ctx.resume().catch(() => undefined);
     }
+    this.decodePending();
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.ctx && this.master) {
-      this.master.gain.setTargetAtTime(muted ? 0 : this.volume, this.ctx.currentTime, 0.015);
+      this.master.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, this.ctx.currentTime, 0.015);
     }
   }
 
   ui(): void {
-    this.blip(560, 0, 0.07, 'triangle', 0.2, 720);
+    this.play('click');
   }
 
   start(): void {
-    this.blip(392, 0, 0.09, 'triangle', 0.2);
-    this.blip(523, 0.07, 0.09, 'triangle', 0.2);
-    this.blip(659, 0.14, 0.14, 'triangle', 0.22);
+    this.stopAll();
+    this.play('confirm');
   }
 
   loot(): void {
-    this.blip(659, 0, 0.09, 'triangle', 0.25);
-    this.blip(880, 0.07, 0.09, 'triangle', 0.25);
-    this.blip(1175, 0.14, 0.2, 'triangle', 0.25);
-    this.blip(1568, 0.24, 0.16, 'sine', 0.16);
-    this.noise(0.05, 0.3, 0.06, 'highpass', 2400, 0.7);
+    this.play('grab');
+    this.play('steal', 0.04);
   }
 
   hurt(): void {
-    this.blip(190, 0, 0.26, 'sawtooth', 0.26, 68);
-    this.blip(95, 0.02, 0.3, 'square', 0.12, 45);
-    this.noise(0.12, 0.28, 0.14, 'lowpass', 700);
+    this.play('hurt');
   }
 
   whirlvine(): void {
-    this.noise(0.4, 0.42, 0.14, 'bandpass', 820, 1.4);
-    this.blip(220, 0, 0.36, 'triangle', 0.08, 330);
+    this.play('grab', 0, 0.8);
   }
 
   geyserWarn(): void {
-    this.blip(300, 0, 0.08, 'square', 0.12);
-    this.blip(340, 0.11, 0.08, 'square', 0.12);
+    this.play('click', 0, 0.7);
   }
 
   geyserBurst(): void {
-    this.noise(0.32, 0.5, 0.24, 'lowpass', 1100);
-    this.blip(125, 0, 0.3, 'sine', 0.26, 48);
+    this.play('trap');
   }
 
   gateWarn(): void {
-    this.blip(160, 0, 0.07, 'sawtooth', 0.12);
-    this.blip(140, 0.11, 0.07, 'sawtooth', 0.12);
+    this.play('click', 0, 0.7);
   }
 
   gateClose(): void {
-    this.noise(0.1, 0.36, 0.22, 'lowpass', 520);
-    this.blip(90, 0, 0.14, 'square', 0.18, 52);
+    this.play('trap');
   }
 
   tick(): void {
-    this.blip(920, 0, 0.045, 'square', 0.07);
+    this.play('click', 0, 0.55);
   }
 
-  win(): void {
-    this.blip(523, 0, 0.11, 'triangle', 0.24);
-    this.blip(659, 0.1, 0.11, 'triangle', 0.24);
-    this.blip(784, 0.2, 0.11, 'triangle', 0.24);
-    this.blip(1047, 0.3, 0.3, 'triangle', 0.26);
-    this.blip(784, 0.3, 0.3, 'sine', 0.12);
-    this.blip(1047, 0.46, 0.3, 'sine', 0.12);
+  /** Clean escape: a quick swoosh, then the win jingle. */
+  escape(): void {
+    this.stopAll();
+    this.play('escape');
+    this.play('win', 0.3);
   }
 
   lose(): void {
-    this.blip(330, 0, 0.16, 'triangle', 0.22);
-    this.blip(262, 0.13, 0.16, 'triangle', 0.22);
-    this.blip(196, 0.26, 0.2, 'triangle', 0.22);
-    this.blip(131, 0.4, 0.36, 'sine', 0.24);
+    this.stopAll();
+    this.play('lose');
   }
 
-  private blip(
-    frequency: number,
-    delay: number,
-    duration: number,
-    type: OscillatorType,
-    volume: number,
-    endFrequency?: number,
-  ): void {
-    const ctx = this.ctx;
-    const master = this.master;
-    if (!ctx || !master || this.muted) {
-      return;
+  private urlFor(name: SoundName): string {
+    const path = SOUND_FILES[name];
+    try {
+      return new URL(path, document.baseURI).href;
+    } catch {
+      return path;
     }
-    const start = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(Math.max(20, frequency), start);
-    if (endFrequency !== undefined) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), start + duration);
-    }
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), start + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    osc.connect(gain);
-    gain.connect(master);
-    osc.start(start);
-    osc.stop(start + duration + 0.04);
   }
 
-  private noise(
-    delay: number,
-    duration: number,
-    volume: number,
-    filterType: BiquadFilterType,
-    filterFrequency: number,
-    q = 1,
-  ): void {
+  private getOfflineDecoder(): OfflineAudioContext | null {
+    if (this.decoderTried) {
+      return this.decoder;
+    }
+    this.decoderTried = true;
+    try {
+      const OfflineCtor: typeof OfflineAudioContext | undefined =
+        window.OfflineAudioContext ??
+        (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext })
+          .webkitOfflineAudioContext;
+      this.decoder = OfflineCtor ? new OfflineCtor(1, 1, 44100) : null;
+    } catch {
+      this.decoder = null;
+    }
+    return this.decoder;
+  }
+
+  private async loadSounds(): Promise<void> {
+    const names = Object.keys(SOUND_FILES) as SoundName[];
+    const decoder = this.getOfflineDecoder();
+    await Promise.all(
+      names.map(async (name) => {
+        try {
+          const response = await fetch(this.urlFor(name));
+          if (!response.ok) {
+            return;
+          }
+          const data = await response.arrayBuffer();
+          if (data.byteLength === 0) {
+            return;
+          }
+          if (decoder) {
+            const buffer = await decodeAudio(decoder, data);
+            if (buffer.duration > 0) {
+              this.buffers.set(name, buffer);
+            }
+          } else if (this.ctx) {
+            const buffer = await decodeAudio(this.ctx, data);
+            if (buffer.duration > 0) {
+              this.buffers.set(name, buffer);
+            }
+          } else {
+            this.raw.set(name, data);
+          }
+        } catch {
+          // Missing or unreadable file: this sound stays silent.
+        }
+      }),
+    );
+  }
+
+  private decodePending(): void {
     const ctx = this.ctx;
-    const master = this.master;
-    if (!ctx || !master || this.muted) {
+    if (!ctx || this.raw.size === 0) {
       return;
     }
-    const frameCount = Math.max(1, Math.floor(ctx.sampleRate * duration));
-    const buffer = ctx.createBuffer(1, frameCount, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < frameCount; i += 1) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / frameCount, 1.4);
+    const entries = [...this.raw.entries()];
+    this.raw.clear();
+    for (const [name, data] of entries) {
+      decodeAudio(ctx, data)
+        .then((buffer) => {
+          if (buffer.duration > 0) {
+            this.buffers.set(name, buffer);
+          }
+        })
+        .catch(() => undefined);
     }
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.value = filterFrequency;
-    filter.Q.value = q;
-    const gain = ctx.createGain();
-    const start = ctx.currentTime + delay;
-    gain.gain.setValueAtTime(Math.max(0.0002, volume), start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(master);
-    source.start(start);
-    source.stop(start + duration + 0.03);
+  }
+
+  private play(name: SoundName, delay = 0, gainScale = 1): void {
+    if (this.muted) {
+      return;
+    }
+    const ctx = this.ctx;
+    const master = this.master;
+    if (!ctx || !master) {
+      return;
+    }
+    const buffer = this.buffers.get(name);
+    if (!buffer) {
+      return;
+    }
+    try {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = GAINS[name] * gainScale;
+      source.connect(gain);
+      gain.connect(master);
+      this.active.add(source);
+      source.onended = () => {
+        this.active.delete(source);
+        source.disconnect();
+        gain.disconnect();
+      };
+      source.start(ctx.currentTime + Math.max(0, delay));
+    } catch {
+      // Strict autoplay rules can reject playback; the game keeps running.
+    }
+  }
+
+  private stopAll(): void {
+    for (const source of this.active) {
+      try {
+        source.stop();
+      } catch {
+        // Source already ended or was never started.
+      }
+    }
+    this.active.clear();
   }
 }
