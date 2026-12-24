@@ -4,7 +4,7 @@ Checked on 2026-12-24. Nothing has been submitted. No portal account was created
 
 ## Portal art in `store/` (ready to upload)
 
-All files come from the production build or the game's own Canvas draw functions. No tracking, no external requests, original cast only. Whole folder: about 4.9 MB.
+All files come from the production build or the game's own Canvas draw functions. No tracking, no external requests, original cast only, no music. Whole folder: about 10.9 MB.
 
 **Screenshots** (`store/screenshots/`, 1280x720 PNG, 16:9, true game resolution, production build in play):
 
@@ -27,6 +27,14 @@ All files come from the production build or the game's own Canvas draw functions
 | --- | --- | --- | --- |
 | `store/thumbnails/key-art-1920x1080.jpg` | 1920x1080 | 189 kB | 16:9 key image: ROT RAID logo, Nib carrying Wobblet, Whirlvine, Chomp Gate, Geyser |
 | `store/thumbnails/poki-thumbnail-628x628.png` | 628x628 | 489 kB | Poki square thumbnail: full-bleed, no text, Nib carrying Wobblet |
+| `store/thumbnails/poki-animated-thumbnail-1080x1080.mp4` | 1080x1080, 50 fps, 4.8 s | 574 kB | Poki animated thumbnail: H.264 MP4, muted, no words. A 2.4 s seamless loop (Wobblet grab + geyser blast + escape through the gate) played twice; loop under 3 s, file inside Poki's 4-6 s window |
+
+**Preview videos** (`store/videos/`, 1920x1080 MP4, 30 fps, recorded from the production build with scripted keyboard play):
+
+| File | Length | Bytes | Audio | Shows |
+| --- | --- | --- | --- | --- |
+| `store/videos/rot-raid-preview-basic-loop-1920x1080.mp4` | 16.3 s | 2.46 MB | Silent | Basic loop: title, geyser warning and blast, nook grab ("GOT WOBBLET!"), run through the open Chomp Gate to EXIT, ESCAPED! card |
+| `store/videos/rot-raid-preview-traps-and-sound-1920x1080.mp4` | 16.6 s | 2.77 MB | AAC mono, real game SFX (no music) | Whirlvine spin, geyser hit (hearts 3 to 2), PAUSED card (P), mute and unmute (M), grab, gate, escape |
 
 **Icon** (`store/icons/`):
 
@@ -34,7 +42,7 @@ All files come from the production build or the game's own Canvas draw functions
 | --- | --- | --- | --- |
 | `store/icons/app-icon-512.png` | 512x512 | 363 kB | App icon: Wobblet face with lime ring and sparkles |
 
-Not made yet: the animated Poki thumbnail for global release (a short loop from the same Canvas draw functions).
+Notes: Rot Raid has no Daily Challenge mode, so the second preview shows the traps and the sound instead. CrazyGames docs (checked 2026-12-24) ask for silent previews and both 16:9 and 2:3 portrait 1080p videos, plus 16:9 (1920x1080), 2:3 (800x1200) and 1:1 (800x800) covers; we have the 16:9 videos and the 16:9 key art. Still to make if the upload form demands them: 2:3 portrait preview and 2:3 + 1:1 covers.
 
 ## Done in the repo
 
@@ -56,14 +64,14 @@ Not made yet: the animated Poki thumbnail for global release (a short loop from 
 - Create the CrazyGames developer account, accept its terms, make the game page, choose the age rating, upload the build and submit for QA.
 - Create the Poki for Developers account, accept the developer terms and privacy addendum, upload the build, pass content moderation and request the first playtest.
 - Decide whether rewarded ads fit the game and which reward to offer.
-- Upload the portal art from `store/` (screenshots, 16:9 key art, Poki 628x628 thumbnail, 512x512 icon — all ready). Still to make before Poki global release: the animated thumbnail.
+- Upload the portal art from `store/` (screenshots, 16:9 key art, Poki 628x628 static and animated thumbnails, 512x512 icon, two 16:9 preview videos — all ready). Check the CrazyGames form for the 2:3 portrait preview and the 2:3 and 1:1 covers.
 - Confirm the age rating answers on each portal form (suggested: PEGI 12 / teen; cartoon slapstick, no blood).
 
 ## Not built yet (code work that needs the portal)
 
 - CrazyGames SDK and ads: SDK script, init, gameplay start and stop events, midgame ad on retry, optional rewarded ad. Follow `docs/portal-submission/06-ad-integration.md`.
 - Poki SDK and ads: SDK script, init, gameLoadingFinished, gameplay start and stop events, commercialBreak before retry or resume, optional rewardedBreak, and moving the Poki pill or HUD buttons so they do not overlap.
-- Animated Poki thumbnail for global release (static square, key art, icon and screenshots are done in `store/`).
+- Optional extras the portals may ask for at upload: a 2:3 portrait CrazyGames preview video and 2:3 / 1:1 CrazyGames cover images.
 - Real device checks: a real Android phone, an iPhone, a tablet, Safari, Firefox and a Chromebook. All checks so far used headless Chromium on this PC.
 - Optional polish: a hosted privacy policy (only needed if analytics or external links are added), a "best score is not saved" note when storage is blocked, and safe-area padding for notched phones.
 - Portrait play is not supported; portrait phones see a rotate prompt. Poki allows landscape-only games, but portrait support would help mobile reach.
@@ -72,7 +80,7 @@ Not made yet: the animated Poki thumbnail for global release (a short loop from 
 
 ```sh
 cd Desktop/rot-raid
-npm test                 # 33 unit tests: game logic, sounds, portal content, cache list and store art
+npm test                 # 35 unit tests: game logic, sounds, portal content, cache list and store art
 npm run build            # type check, production build and clean-build guard
 npm run preview          # serve dist/ on 127.0.0.1:4173
 ```
@@ -85,5 +93,5 @@ Live site: <https://fullstackslife.github.io/rot-raid/>
 - Descriptions: [docs/portal-submission/02-game-description.md](docs/portal-submission/02-game-description.md)
 - Controls: [docs/portal-submission/03-controls.md](docs/portal-submission/03-controls.md)
 - Features, tags, genre: [docs/portal-submission/04-features-tags-genre.md](docs/portal-submission/04-features-tags-genre.md)
-- Screenshots and thumbnails: [docs/portal-submission/05-screenshots.md](docs/portal-submission/05-screenshots.md) and the files in `store/`
+- Screenshots, thumbnails and preview videos: [docs/portal-submission/05-screenshots.md](docs/portal-submission/05-screenshots.md) and the files in `store/`
 - Ad integration: [docs/portal-submission/06-ad-integration.md](docs/portal-submission/06-ad-integration.md)

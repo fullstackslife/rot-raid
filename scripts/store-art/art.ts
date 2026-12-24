@@ -1,8 +1,9 @@
 /**
- * Local store-art board. Draws the key image, the Poki square thumbnail and the app icon
- * with the same Canvas functions the game uses. It is a dev-only page: Vite serves it at
- * /scripts/store-art/art.html?art=key|poki|icon and the production build does not include it.
- * Playwright opens it, reads canvas.toDataURL('image/png') and writes the file into store/.
+ * Local store-art board. Draws the key image, the Poki square thumbnail, the animated Poki
+ * thumbnail frames and the app icon with the same Canvas functions the game uses. It is a
+ * dev-only page: Vite serves it at /scripts/store-art/art.html?art=key|poki|icon|anim and the
+ * production build does not include it. Playwright opens it, reads the canvas and writes the
+ * file into store/.
  */
 import { COLORS, FONT_DISPLAY } from '../../src/game/config';
 import { ACTIVE_LEVEL } from '../../src/game/levels';
@@ -13,7 +14,7 @@ import {
   drawWhirlvine,
   drawWobblet,
 } from '../../src/game/render';
-import { chompGatePose, geyserPose, whirlvinePose } from '../../src/game/traps';
+import { chompGatePose, geyserPose, whirlvinePose, type GeyserPose } from '../../src/game/traps';
 import type {
   ChompGateTrap,
   GeyserTrap,
@@ -416,6 +417,242 @@ function drawIcon(): void {
   vignette(S, S, 0.46);
 }
 
+// ---------------------------------------------------------------------------
+// 1080x1080 animated Poki thumbnail: seamless 2.4 s loop, no words
+// Nib runs in, grabs Wobblet (burst), the Gloop Geyser warns and fires, Nib runs
+// out, Wobblet pops back in. Frame 0 and frame 2.4 s are identical.
+// ---------------------------------------------------------------------------
+
+const ANIM_LOOP = 2.4;
+const ANIM_FPS = 50;
+const ANIM_NIB_SCALE = 3.2;
+const ANIM_NIB_SPEED = 500;
+const ANIM_NIB_START_X = -100;
+const ANIM_NIB_Y = 415;
+const ANIM_GRAB_T = 0.72;
+const ANIM_ATTACH_T = 0.88;
+const ANIM_EXIT_T = 1.7;
+const ANIM_RESPAWN_T = 1.74;
+const ANIM_WOBBLET_X = 300;
+const ANIM_WOBBLET_Y = 385;
+const ANIM_WOBBLET_SCALE = 2;
+const ANIM_CARRY_SCALE = ANIM_NIB_SCALE * 0.62;
+const ANIM_GX = 352;
+const ANIM_GY = 548;
+const ANIM_G_DRAW_SCALE = 1.05;
+const ANIM_WARN_START = 0.55;
+const ANIM_BLAST_START = 0.97;
+const ANIM_BLAST_END = 1.47;
+
+function animUnit(value: number): number {
+  return Math.max(0, Math.min(1, value));
+}
+
+function easeOutBack(u: number): number {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
+}
+
+function drawAnimFrame(tRaw: number): void {
+  const S = 1080;
+  canvas.width = S;
+  canvas.height = S;
+  const t = ((tRaw % ANIM_LOOP) + ANIM_LOOP) % ANIM_LOOP;
+  const K = S / 628;
+
+  ctx.save();
+  ctx.scale(K, K);
+
+  background(628, 628);
+  glow(300, 420, 420, COLORS.lime, 0.24);
+  glow(70, 90, 300, COLORS.pink, 0.2);
+  glow(600, 110, 280, COLORS.teal, 0.16);
+  checkerPanel(-30, 250, 700, 430, 58, -0.045);
+
+  whirlAt(64, 296, 138, 1.12, T_WHIRL);
+  // Time 1.7 lands the Chomp Gate in its open pose, so Nib escapes through it.
+  gateAt(540, 214, 42, 244, 1.0, 1.7);
+
+  // Gloop Geyser: idle, warn with bubbles and ring, then the blast.
+  const gTime = t * ((Math.PI * 2 * 2) / ANIM_LOOP);
+  let gPose: GeyserPose;
+  if (t < ANIM_WARN_START) {
+    gPose = { type: 'geyser', phase: 'idle', progress: t / ANIM_WARN_START };
+  } else if (t < ANIM_BLAST_START) {
+    gPose = {
+      type: 'geyser',
+      phase: 'warn',
+      progress: (t - ANIM_WARN_START) / (ANIM_BLAST_START - ANIM_WARN_START),
+    };
+  } else if (t < ANIM_BLAST_END) {
+    gPose = {
+      type: 'geyser',
+      phase: 'blast',
+      progress: (t - ANIM_BLAST_START) / (ANIM_BLAST_END - ANIM_BLAST_START),
+    };
+  } else {
+    gPose = { type: 'geyser', phase: 'idle', progress: (t - ANIM_BLAST_END) / (ANIM_LOOP - ANIM_BLAST_END) };
+  }
+  ctx.save();
+  ctx.translate(ANIM_GX, ANIM_GY);
+  ctx.scale(ANIM_G_DRAW_SCALE, ANIM_G_DRAW_SCALE);
+  drawGeyser(ctx, { ...GEYSER, x: 0, y: 0, radius: 84 }, gPose, gTime);
+  ctx.restore();
+
+  const nibX = ANIM_NIB_START_X + ANIM_NIB_SPEED * t;
+  const nibTime = t + 0.5;
+  const bob = Math.sin(nibTime * 18) * 2.2;
+  const headX = nibX;
+  const headY = ANIM_NIB_Y + (bob - 46) * ANIM_NIB_SCALE;
+  const onScreen = nibX - 122 < 628 && nibX + 80 > 0;
+  const attached = t >= ANIM_ATTACH_T && t < ANIM_EXIT_T;
+
+  // Speed streaks behind Nib while he runs.
+  if (nibX > -60 && nibX < 740) {
+    speedStreaks(
+      [
+        [nibX - 84, 398 - bob * 3, 52, 9, 0.34],
+        [nibX - 96, 420 - bob * 3, 68, 7, 0.26],
+        [nibX - 80, 442 - bob * 3, 42, 5, 0.18],
+      ],
+      COLORS.teal,
+    );
+  }
+
+  // Wobblet waiting in the nook spot before the grab.
+  if (t < ANIM_GRAB_T) {
+    const wobbleBob = Math.sin((t / ANIM_LOOP) * Math.PI * 4) * 4;
+    drawWobblet(ctx, ANIM_WOBBLET_X, ANIM_WOBBLET_Y + wobbleBob, ANIM_WOBBLET_SCALE, 0.35, {
+      lookX: -3.5,
+      lookY: 0.6,
+      shadow: true,
+    });
+  }
+
+  // Wobblet pops back in after Nib has left, so the loop can start again cleanly.
+  if (t >= ANIM_RESPAWN_T) {
+    const u = animUnit((t - ANIM_RESPAWN_T) / 0.22);
+    const scale = ANIM_WOBBLET_SCALE * Math.max(0.001, easeOutBack(u));
+    const wobbleBob = Math.sin((t / ANIM_LOOP) * Math.PI * 4) * 4;
+    drawWobblet(ctx, ANIM_WOBBLET_X, ANIM_WOBBLET_Y + wobbleBob, scale, 0.35, {
+      lookX: -3.5,
+      lookY: 0.6,
+      shadow: u > 0.4,
+    });
+    if (u < 1) {
+      ctx.save();
+      ctx.globalAlpha = (1 - u) * 0.9;
+      ctx.strokeStyle = COLORS.lime;
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.arc(ANIM_WOBBLET_X, ANIM_WOBBLET_Y - 6, 20 + u * 96, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (t < ANIM_RESPAWN_T + 0.42) {
+      const v = (t - ANIM_RESPAWN_T) / 0.42;
+      const cols = [COLORS.yellow, COLORS.cream, COLORS.pink, COLORS.lime];
+      for (let i = 0; i < 6; i += 1) {
+        const a = -Math.PI * 0.9 + (i / 5) * Math.PI * 1.8;
+        const d = 46 + v * 78;
+        sparkle(
+          ANIM_WOBBLET_X + Math.cos(a) * d,
+          ANIM_WOBBLET_Y - 40 + Math.sin(a) * d * 0.8,
+          13 * (1 - v),
+          cols[i % 4],
+          (1 - v) * 0.95,
+        );
+      }
+    }
+  }
+
+  // Nib (drawNib adds the carried Wobblet when hasLoot is true).
+  if (onScreen) {
+    ctx.save();
+    ctx.translate(nibX, ANIM_NIB_Y);
+    ctx.scale(ANIM_NIB_SCALE, ANIM_NIB_SCALE);
+    const state: PlayerState = {
+      x: 0,
+      y: 0,
+      vx: 200,
+      vy: 52,
+      r: 18,
+      facing: { x: 0.96, y: 0.26 },
+      hearts: 3,
+      invuln: 0,
+    };
+    drawNib(ctx, state, nibTime, true, attached);
+    ctx.restore();
+  }
+
+  // Wobblet arcs from the nook spot onto Nib's head during the grab.
+  if (t >= ANIM_GRAB_T && t < ANIM_ATTACH_T) {
+    const u = (t - ANIM_GRAB_T) / (ANIM_ATTACH_T - ANIM_GRAB_T);
+    const e = u * u * (3 - 2 * u);
+    const px = ANIM_WOBBLET_X + (headX - ANIM_WOBBLET_X) * e;
+    const py = ANIM_WOBBLET_Y + (headY - ANIM_WOBBLET_Y) * e - Math.sin(Math.PI * u) * 42;
+    drawWobblet(ctx, px, py, ANIM_WOBBLET_SCALE + (ANIM_CARRY_SCALE - ANIM_WOBBLET_SCALE) * e, 0.35, {
+      lookX: 0,
+      lookY: 0,
+      shadow: false,
+    });
+  }
+
+  // Grab burst: two rings and a spray of confetti from the grab point.
+  if (t >= ANIM_GRAB_T && t < ANIM_GRAB_T + 0.5) {
+    const u = (t - ANIM_GRAB_T) / 0.5;
+    const bx = ANIM_WOBBLET_X;
+    const by = ANIM_WOBBLET_Y - 26;
+    ctx.save();
+    ctx.globalAlpha = (1 - u) * 0.95;
+    ctx.strokeStyle = COLORS.lime;
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.arc(bx, by, 34 + u * 92, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = (1 - u) * 0.8;
+    ctx.strokeStyle = COLORS.cream;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(bx, by, 20 + u * 62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    const cols = [COLORS.yellow, COLORS.pink, COLORS.lime, COLORS.cream, COLORS.teal];
+    for (let i = 0; i < 12; i += 1) {
+      const a = -Math.PI * 0.92 + (i / 11) * Math.PI * 0.84 + (i % 2 === 0 ? -0.1 : 0.1);
+      const speed = 150 + (i % 4) * 34;
+      const px = bx + Math.cos(a) * speed * u;
+      const py = by + Math.sin(a) * speed * u + 210 * u * u;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - u * 1.05);
+      ctx.translate(px, py);
+      ctx.rotate(u * 6 + i);
+      ctx.fillStyle = cols[i % 5];
+      ctx.strokeStyle = COLORS.outline;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-7, -5, 14, 10, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Twinkles around the carried Wobblet during the run out.
+  if (attached) {
+    const fadeIn = animUnit((t - ANIM_ATTACH_T) / 0.08);
+    const tw = 0.5 + 0.5 * Math.sin(t * 22);
+    sparkle(headX + 54, headY - 4 + 8 * Math.sin(t * 14), 11 + tw * 5, COLORS.yellow, 0.9 * fadeIn);
+    sparkle(headX - 50, headY + 24, 8 + (1 - tw) * 4, COLORS.pink, 0.85 * fadeIn);
+  }
+
+  vignette(628, 628, 0.42);
+  ctx.restore();
+}
+
 const which = new URLSearchParams(location.search).get('art') ?? 'key';
 if (which === 'key') {
   drawKeyArt();
@@ -423,6 +660,14 @@ if (which === 'key') {
   drawPokiSquare();
 } else if (which === 'icon') {
   drawIcon();
+} else if (which === 'anim') {
+  drawAnimFrame(0);
+  (window as unknown as { __animInfo?: { loop: number; fps: number; frames: number } }).__animInfo = {
+    loop: ANIM_LOOP,
+    fps: ANIM_FPS,
+    frames: Math.round(ANIM_LOOP * ANIM_FPS),
+  };
+  (window as unknown as { __drawAnimFrame?: (t: number) => void }).__drawAnimFrame = drawAnimFrame;
 } else {
   throw new Error(`Unknown art board: ${which}`);
 }

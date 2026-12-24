@@ -2,7 +2,7 @@
 
 Status: **prepared, not submitted.** No account was created, no terms were accepted and no build was uploaded.
 
-The upload art is ready in [`store/`](../../store/): 10 production screenshots (`store/screenshots/`), the 16:9 key image and Poki 628x628 thumbnail (`store/thumbnails/`), and the 512x512 app icon (`store/icons/`). Each file is listed with size and use in [05-screenshots.md](05-screenshots.md). Still missing: the animated Poki thumbnail for global release.
+The upload art is ready in [`store/`](../../store/): 10 production screenshots (`store/screenshots/`), the 16:9 key image, the Poki 628x628 static thumbnail and the 1080x1080 animated Poki thumbnail (`store/thumbnails/`), the 512x512 app icon (`store/icons/`), and two 16:9 preview videos (`store/videos/`, 16.3 s and 16.6 s, under 3 MB each). Each file is listed with size, duration and use in [05-screenshots.md](05-screenshots.md). Note: Rot Raid has no Daily Challenge mode; the second preview shows the traps and the sound. CrazyGames also lists a 2:3 portrait preview and 2:3 and 1:1 covers as mandatory; those are not made yet.
 
 Checked on 2026-12-24 against the public developer docs. Portal rules change, so re-read the source pages before you submit.
 
@@ -14,7 +14,7 @@ Checked on 2026-12-24 against the public developer docs. Portal rules change, so
 | [02-game-description.md](02-game-description.md) | Short and long game description, tagline and genre line |
 | [03-controls.md](03-controls.md) | Full controls list for desktop and touch |
 | [04-features-tags-genre.md](04-features-tags-genre.md) | Feature bullets, tags, genre and content notes |
-| [05-screenshots.md](05-screenshots.md) | Final store art list: each file in `store/`, size in px, bytes, what it shows, plus the animated thumbnail note |
+| [05-screenshots.md](05-screenshots.md) | Final store art list: each screenshot, thumbnail, icon and preview video in `store/`, with size, bytes, duration, audio and what it shows |
 | [06-ad-integration.md](06-ad-integration.md) | Ad SDK next steps for each portal |
 
 ## Source pages

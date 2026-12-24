@@ -66,7 +66,7 @@ Sources: <https://developers.poki.com/guide/requirements-quality>, <https://deve
 | In-game privacy policy only if the game links externally | Not needed yet | The game has no external links and collects no data. If analytics or external links are added, add a hosted privacy policy URL and in-game panel first. |
 | Streamlined entry | Met | Title card with short steps, one tap or click to start, retry from the result card. |
 | Visual, light onboarding | Met | Three visual numbered steps with short text. |
-| Game thumbnails: static and animated | Static ready, animated not done | Static 628x628 square (`store/thumbnails/poki-thumbnail-628x628.png`, no text, full-bleed) and 16:9 key art (`store/thumbnails/key-art-1920x1080.jpg`) are ready, plus 10 screenshots and a 512x512 icon. The animated thumbnail for global release is not made yet. See [05-screenshots.md](05-screenshots.md). |
+| Game thumbnails: static and animated | Met | Static 628x628 square (`store/thumbnails/poki-thumbnail-628x628.png`, no text, full-bleed), 16:9 key art (`store/thumbnails/key-art-1920x1080.jpg`) and the animated thumbnail (`store/thumbnails/poki-animated-thumbnail-1080x1080.mp4`: 1080x1080, 50 fps, 4.8 s, muted MP4, 574 kB, two 2.4 s seamless loops) are ready, plus 10 screenshots, a 512x512 icon and two 16:9 preview videos. See [05-screenshots.md](05-screenshots.md). |
 | Poki SDK: init, load finished, gameplay start and stop | Not done, needs account | Not integrated. Steps in [06-ad-integration.md](06-ad-integration.md). |
 | Ads only through Poki SDK: commercialBreak and/or rewardedBreak, mute audio during ads | Not done, needs account | No ad code yet. |
 | No internal ad timers, no messages about ad blockers | Met | No ad code. |
@@ -78,7 +78,7 @@ Sources: <https://developers.poki.com/guide/requirements-quality>, <https://deve
 ## Gaps that apply to both portals
 
 1. No portal SDK yet, so no ads, no portal analytics and no cloud best score.
-2. Static portal art is ready in `store/` (screenshots, key art, Poki square, icon); the animated Poki thumbnail is still to make.
+2. Portal art is ready in `store/` (screenshots, key art, Poki static and animated thumbnails, icon, two 16:9 preview videos). Not for both portals but listed by CrazyGames: a 2:3 portrait preview video and 2:3 / 1:1 cover images. CrazyGames also says preview videos should be silent; the traps-and-sound preview carries real game sound and can be uploaded muted if the form rejects audio. The build has no Daily Challenge mode, so the second preview covers the traps and the sound instead.
 3. Not tested on a real phone, tablet, Safari or Firefox. All browser checks used headless Chromium.
 4. Landscape only. Portrait shows a rotate prompt.
 5. Best score is local only, and the game does not warn when storage is blocked.
