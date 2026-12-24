@@ -1,0 +1,19 @@
+{
+  "name": "Rot Raid",
+  "short_name": "Rot Raid",
+  "description": "A 60-second heist: grab Wobblet from Gristle's Grub Vault, dodge three traps and escape.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#120b2a",
+  "theme_color": "#140b2f",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

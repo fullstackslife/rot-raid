@@ -25,6 +25,13 @@ npm test          # unit tests
 npm run build     # typecheck and production build into dist/
 ```
 
+## Portal preparation
+
+- The CONTROLS page opens from the title card and the pause card. It shows the name, a short description, the keyboard or touch controls for the current device, the goal and the privacy line.
+- Offline cache: `public/sw.js` caches the page, build assets and all sounds after the first visit. `public/manifest.webmanifest` gives the game a name, description and landscape fullscreen display.
+- `npm run build` also runs `scripts/check-dist.mjs`. It fails if `dist/` has dev hooks, source maps, external URLs, local addresses or missing files.
+- Portal docs are in [docs/portal-submission/](docs/portal-submission/README.md). [PORTAL-READY.md](PORTAL-READY.md) lists what is ready and what needs a real portal account.
+
 ## Sounds
 
 The game uses nine MP3 sounds taken from the shared sound kit: [fullstackslife/sound-kit](https://github.com/fullstackslife/sound-kit). Only the files below are copied into `public/sounds/` as plain files. There is no Git LFS. They are fetched and decoded when the page loads, so the first play does not stutter. If a file is missing or audio is blocked, that sound stays silent and the game still runs.

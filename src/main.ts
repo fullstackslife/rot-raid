@@ -1,6 +1,14 @@
 import './styles.css';
 import { Sound } from './game/audio';
 import { PHYSICS } from './game/config';
+import {
+  GAME_GOAL,
+  GAME_NAME,
+  GAME_PRIVACY_LINE,
+  GAME_SHORT_DESCRIPTION,
+  KEYBOARD_CONTROLS,
+  TOUCH_CONTROLS,
+} from './game/content';
 import { RotRaidGame, type GameSnapshot } from './game/engine';
 import { InputController } from './game/input';
 import { formatScore } from './game/scoring';
@@ -70,6 +78,7 @@ function titleMarkup(best: number): string {
           <span class="best-pill">BEST <strong>${formatScore(best)}</strong></span>
           <span class="key-hint">or press Enter</span>
         </div>
+        <button class="btn-secondary" type="button" data-action="controls">CONTROLS</button>
       </div>
     </section>
   `;
@@ -88,6 +97,42 @@ function pauseMarkup(): string {
         <div class="meta-stack">
           <span class="key-hint">or press P / Esc</span>
         </div>
+        <button class="btn-secondary" type="button" data-action="controls">CONTROLS</button>
+      </div>
+    </section>
+  `;
+}
+
+function controlRows(rows: readonly { key: string; action: string }[]): string {
+  return rows
+    .map(
+      (row) =>
+        `<li><span class="key-pill">${escapeHtml(row.key)}</span><span>${escapeHtml(row.action)}</span></li>`,
+    )
+    .join('');
+}
+
+function controlsMarkup(): string {
+  return `
+    <section class="overlay-card controls-card" aria-labelledby="controls-title">
+      <div class="eyebrow"><span class="eyebrow-dot"></span> ${escapeHtml(GAME_NAME)} <span class="eyebrow-sep">•</span> How to play</div>
+      <h2 class="controls-heading" id="controls-title">CONTROLS</h2>
+      <p class="controls-desc">${escapeHtml(GAME_SHORT_DESCRIPTION)}</p>
+      <div class="controls-grid">
+        <div class="controls-col controls-keyboard">
+          <h3>Keyboard</h3>
+          <ul>${controlRows(KEYBOARD_CONTROLS)}</ul>
+        </div>
+        <div class="controls-col controls-touch">
+          <h3>Touch</h3>
+          <ul>${controlRows(TOUCH_CONTROLS)}</ul>
+        </div>
+      </div>
+      <p class="controls-goal"><strong>Goal:</strong> ${escapeHtml(GAME_GOAL)}</p>
+      <p class="controls-privacy">${escapeHtml(GAME_PRIVACY_LINE)} Turn your phone sideways to play.</p>
+      <div class="cta-row centered">
+        <button class="btn-secondary" type="button" data-action="back">BACK</button>
+        <span class="key-hint">or press Esc</span>
       </div>
     </section>
   `;
@@ -160,11 +205,35 @@ function lossMarkup(result: RunResult): string {
   `;
 }
 
+type ControlsReturn = 'title' | 'paused';
+let controlsReturn: ControlsReturn | null = null;
+
+function paintOverlay(phase: string, markup: string): void {
+  overlay.classList.add('is-visible');
+  overlay.setAttribute('aria-hidden', 'false');
+  overlay.dataset.phase = phase;
+  overlay.innerHTML = markup;
+
+  const first = overlay.querySelector<HTMLButtonElement>('.overlay-card button');
+  if (first) {
+    requestAnimationFrame(() => {
+      if (overlay.contains(first)) {
+        first.focus({ preventScroll: true });
+      }
+    });
+  }
+}
+
 function renderOverlay(phase: GamePhase, result: RunResult | null): void {
   if (phase === 'playing') {
     overlay.classList.remove('is-visible');
     overlay.setAttribute('aria-hidden', 'true');
     overlay.innerHTML = '';
+    return;
+  }
+
+  if (controlsReturn !== null) {
+    paintOverlay('controls', controlsMarkup());
     return;
   }
 
@@ -179,22 +248,31 @@ function renderOverlay(phase: GamePhase, result: RunResult | null): void {
     markup = lossMarkup(result);
   }
 
-  overlay.classList.add('is-visible');
-  overlay.setAttribute('aria-hidden', 'false');
-  overlay.dataset.phase = phase;
-  overlay.innerHTML = markup;
+  paintOverlay(phase, markup);
+}
 
-  const primary = overlay.querySelector<HTMLButtonElement>('.btn-primary');
-  if (primary) {
-    requestAnimationFrame(() => {
-      if (overlay.contains(primary)) {
-        primary.focus({ preventScroll: true });
-      }
-    });
+function openControls(): void {
+  if (game.phase !== 'title' && game.phase !== 'paused') {
+    return;
   }
+  controlsReturn = game.phase;
+  paintOverlay('controls', controlsMarkup());
+  liveStatus.textContent = 'Controls page.';
+}
+
+function closeControls(): void {
+  if (controlsReturn === null) {
+    return;
+  }
+  const back = controlsReturn;
+  controlsReturn = null;
+  renderOverlay(back, null);
 }
 
 function handlePhaseChange(phase: GamePhase, result: RunResult | null): void {
+  if (phase === 'playing') {
+    controlsReturn = null;
+  }
   app.dataset.phase = phase;
   renderOverlay(phase, result);
 }
@@ -245,10 +323,17 @@ overlay.addEventListener('click', (event) => {
     return;
   }
   sound.unlock();
-  if (button.dataset.action === 'start') {
+  const action = button.dataset.action;
+  if (action === 'controls') {
+    sound.ui();
+    openControls();
+  } else if (action === 'back') {
+    sound.ui();
+    closeControls();
+  } else if (action === 'start') {
     // startRun plays the confirm sound itself.
     game.startRun();
-  } else if (button.dataset.action === 'resume') {
+  } else if (action === 'resume') {
     sound.ui();
     game.resume();
   }
@@ -262,6 +347,13 @@ window.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement | null;
   const onButton = Boolean(target?.closest('button'));
 
+  // Stop arrow keys and Space from scrolling a portal page around the game.
+  if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight') {
+    event.preventDefault();
+  } else if (code === 'Space' && !onButton) {
+    event.preventDefault();
+  }
+
   if (code === 'KeyM') {
     event.preventDefault();
     toggleMute();
@@ -270,6 +362,16 @@ window.addEventListener('keydown', (event) => {
 
   // Let a focused button handle Enter/Space itself, so one key press is one action.
   if (onButton && (code === 'Enter' || code === 'Space')) {
+    return;
+  }
+
+  if (controlsReturn !== null) {
+    if (code === 'Escape' || code === 'KeyP' || code === 'Enter' || code === 'Space') {
+      event.preventDefault();
+      sound.unlock();
+      sound.ui();
+      closeControls();
+    }
     return;
   }
 
@@ -319,8 +421,10 @@ document.addEventListener('visibilitychange', () => {
 function updateLayout(): void {
   const viewportWidth = window.innerWidth;
   const viewportHeight = window.innerHeight;
+  // Portal guidance says not to rely on touch detection: a touch laptop still has a
+  // fine primary pointer, so it keeps keyboard controls and hides the stick.
   const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
-  const hasTouch = coarsePointer || navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+  const hasTouch = coarsePointer;
   const portraitPhone = hasTouch && viewportHeight > viewportWidth * 1.05;
 
   document.body.classList.toggle('has-touch', hasTouch);
@@ -343,6 +447,26 @@ window.addEventListener('orientationchange', () => {
   window.setTimeout(updateLayout, 120);
 });
 window.visualViewport?.addEventListener('resize', updateLayout);
+
+// Keep wheel input from scrolling a portal page around the game.
+window.addEventListener(
+  'wheel',
+  (event) => {
+    if (!event.ctrlKey) {
+      event.preventDefault();
+    }
+  },
+  { passive: false },
+);
+
+// Offline cache: plain service worker, registered only in the production build.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(new URL('sw.js', document.baseURI).href).catch(() => {
+      // Offline cache is optional. The game runs without it.
+    });
+  });
+}
 
 syncMuteButton();
 updateLayout();
