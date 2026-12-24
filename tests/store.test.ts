@@ -135,6 +135,8 @@ const THUMBNAILS = [
   'thumbnails/key-art-1920x1080.jpg',
   'thumbnails/poki-thumbnail-628x628.png',
   'thumbnails/poki-animated-thumbnail-1080x1080.mp4',
+  'thumbnails/crazygames-cover-portrait-800x1200.jpg',
+  'thumbnails/crazygames-cover-square-800x800.jpg',
 ] as const;
 
 const ICONS = ['icons/app-icon-512.png'] as const;
@@ -144,7 +146,9 @@ const VIDEOS = [
   'videos/rot-raid-preview-traps-and-sound-1920x1080.mp4',
 ] as const;
 
-const ALL_FILES = [...SCREENSHOTS, ...THUMBNAILS, ...ICONS, ...VIDEOS];
+const PORTRAIT_VIDEOS = ['videos/rot-raid-preview-portrait-2x3-1080x1620.mp4'] as const;
+
+const ALL_FILES = [...SCREENSHOTS, ...THUMBNAILS, ...ICONS, ...VIDEOS, ...PORTRAIT_VIDEOS];
 
 describe('portal store art', () => {
   it('ships at least six gameplay screenshots at 1280x720 (16:9)', () => {
@@ -199,6 +203,30 @@ describe('portal store art', () => {
     expect(mp4Info('videos/rot-raid-preview-traps-and-sound-1920x1080.mp4').hasAudio).toBe(true);
   });
 
+  it('ships the CrazyGames 2:3 and 1:1 covers in the key-art style (title only)', () => {
+    const portrait = imageInfo('thumbnails/crazygames-cover-portrait-800x1200.jpg');
+    expect(portrait.width).toBe(800);
+    expect(portrait.height).toBe(1200);
+    expect(portrait.width / portrait.height).toBeCloseTo(2 / 3, 3);
+    expect(portrait.bytes).toBeLessThanOrEqual(500 * 1024);
+    const square = imageInfo('thumbnails/crazygames-cover-square-800x800.jpg');
+    expect(square.width).toBe(800);
+    expect(square.height).toBe(800);
+    expect(square.bytes).toBeLessThanOrEqual(500 * 1024);
+  });
+
+  it('ships the CrazyGames 2:3 portrait preview as a silent 1080x1620, 15-20 s, 30 fps MP4', () => {
+    const info = mp4Info('videos/rot-raid-preview-portrait-2x3-1080x1620.mp4');
+    expect(info.width).toBe(1080);
+    expect(info.height).toBe(1620);
+    expect(info.width / info.height).toBeCloseTo(2 / 3, 3);
+    expect(info.duration).toBeGreaterThanOrEqual(15);
+    expect(info.duration).toBeLessThanOrEqual(20);
+    expect(info.fps).toBeCloseTo(30, 0);
+    expect(info.hasAudio).toBe(false);
+    expect(info.bytes).toBeLessThanOrEqual(5 * 1024 * 1024);
+  });
+
   it('keeps each file and the whole store folder within a sensible size', () => {
     const limits: Record<string, number> = {
       'thumbnails/key-art-1920x1080.jpg': 500 * 1024,
@@ -207,6 +235,7 @@ describe('portal store art', () => {
       'icons/app-icon-512.png': 500 * 1024,
       'videos/rot-raid-preview-basic-loop-1920x1080.mp4': 5 * 1024 * 1024,
       'videos/rot-raid-preview-traps-and-sound-1920x1080.mp4': 5 * 1024 * 1024,
+      'videos/rot-raid-preview-portrait-2x3-1080x1620.mp4': 5 * 1024 * 1024,
     };
     let total = 0;
     for (const path of ALL_FILES) {
@@ -219,7 +248,7 @@ describe('portal store art', () => {
       expect(bytes, path).toBeGreaterThan(10 * 1024);
       expect(bytes, path).toBeLessThanOrEqual(limits[path] ?? 600 * 1024);
     }
-    expect(total).toBeLessThanOrEqual(14 * 1024 * 1024);
+    expect(total).toBeLessThanOrEqual(15 * 1024 * 1024);
   });
 
   it('lists every store file in PORTAL-READY.md and the submission pack', () => {

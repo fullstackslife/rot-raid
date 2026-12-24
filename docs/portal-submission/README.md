@@ -2,7 +2,7 @@
 
 Status: **prepared, not submitted.** No account was created, no terms were accepted and no build was uploaded.
 
-The upload art is ready in [`store/`](../../store/): 10 production screenshots (`store/screenshots/`), the 16:9 key image, the Poki 628x628 static thumbnail and the 1080x1080 animated Poki thumbnail (`store/thumbnails/`), the 512x512 app icon (`store/icons/`), and two 16:9 preview videos (`store/videos/`, 16.3 s and 16.6 s, under 3 MB each). Each file is listed with size, duration and use in [05-screenshots.md](05-screenshots.md). Note: Rot Raid has no Daily Challenge mode; the second preview shows the traps and the sound. CrazyGames also lists a 2:3 portrait preview and 2:3 and 1:1 covers as mandatory; those are not made yet.
+The upload art is ready in [`store/`](../../store/): 10 production screenshots (`store/screenshots/`), the 16:9 key image, the CrazyGames 2:3 (800x1200) and 1:1 (800x800) covers, the Poki 628x628 static thumbnail and the 1080x1080 animated Poki thumbnail (`store/thumbnails/`), the 512x512 app icon (`store/icons/`), and three preview videos (`store/videos/`: two 16:9 previews at 16.3 s and 16.6 s, plus the 1080x1620 2:3 CrazyGames portrait preview at 16.2 s, each under 3 MB). Each file is listed with size, duration and use in [05-screenshots.md](05-screenshots.md). Note: Rot Raid has no Daily Challenge mode; the second 16:9 preview shows the traps and the sound. The title card now also opens a 10-level tool-puzzle pack with ordered unlocks and per-level best scores saved on the device.
 
 Checked on 2026-12-24 against the public developer docs. Portal rules change, so re-read the source pages before you submit.
 
@@ -47,8 +47,8 @@ Poki:
 
 From `npm run build` on 2026-12-24:
 
-- 15 files in `dist/`, 253.5 kB total (about 24.7 kB gzipped for HTML, JS, CSS and text files).
+- 15 files in `dist/`, 269 kB total (about 28.9 kB gzipped for HTML, JS, CSS and text files).
 - Nine MP3 sounds, 175.2 kB total.
-- JS 57.0 kB (17.7 kB gzip), CSS 15.3 kB (4.3 kB gzip), HTML 3.6 kB (1.3 kB gzip).
+- JS 70.5 kB (21.9 kB gzip), CSS 17.4 kB (4.8 kB gzip), HTML 3.6 kB (1.3 kB gzip).
 - No source maps, no dev hooks, no Vite dev client, no external URLs, no localhost addresses. `scripts/check-dist.mjs` fails the build if any of those come back.
 - Local preview load: 5 ms time to first byte, 40 ms DOMContentLoaded, 41 ms load, 11 resources. This is a local loopback number, not a real network score.

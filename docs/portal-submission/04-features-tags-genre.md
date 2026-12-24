@@ -4,6 +4,7 @@
 
 - **60-second heist:** steal Wobblet from Gristle's Grub Vault and escape before the clock runs out.
 - **Three traps, three patterns:** the Whirlvine sweeps a ring, the Gloop Geyser blasts a circle, the Chomp Gate snaps shut over the exit. All three telegraph with color and sound before they strike.
+- **Level pack with 10 tool-puzzle levels:** a LEVELS button on the title card opens a 10-level pack. Levels unlock in order and the best score for each level saves locally, so cleared levels can be replayed. The pack teaches one idea per level: push crates, plug the Gloop Geyser with a crate, jam the Chomp Gate with a crate, cross the Whirlvine ring while it rests, then combine those ideas. Every level is deterministic: no level needs luck. The classic 60-second raid is still one click away.
 - **One clean route to master:** a raid takes about 12 seconds once you know it, so "one more go" is quick.
 - **Score chase:** 1,000 for the steal, 2,000 for a clean escape, plus 60 per second left and 250 per heart left. Perfect score is 7,350. Best score saves on the device.
 - **Three hearts:** traps knock Nib back and cost one heart. Three hits or a timeout end the raid.
@@ -23,9 +24,9 @@
 
 ## Tags (pick the portal's closest tags)
 
-Arcade, Casual, Action, Heist, Steal, Trap, Time Attack, Timer, High Score, Top-Down, 2D, Cute, Monsters, Short Session, One More Run, Skill, Keyboard, Touch, Mobile, No Blood, Single Player
+Arcade, Casual, Action, Heist, Steal, Trap, Time Attack, Timer, High Score, Top-Down, 2D, Cute, Monsters, Short Session, One More Run, Skill, Keyboard, Touch, Mobile, No Blood, Single Player, Puzzle (level pack only)
 
-Avoid tags that do not fit: multiplayer, .io, puzzle, shooter, horror, idle, upgrade, tower defense, open world, sandbox.
+Avoid tags that do not fit: multiplayer, .io, shooter, horror, idle, upgrade, tower defense, open world, sandbox.
 
 ## Content notes for the rating form
 
@@ -37,5 +38,5 @@ Avoid tags that do not fit: multiplayer, .io, puzzle, shooter, horror, idle, upg
 
 ## What not to claim
 
-- Not multiplayer, no levels beyond the one vault, no unlockables, no cloud saves.
+- Not multiplayer, no cloud saves, no more than the 10 pack levels plus the classic raid.
 - Do not claim portrait play or controller support.

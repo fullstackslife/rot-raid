@@ -13,6 +13,7 @@ export const PHYSICS = {
   exitTriggerPad: 4,
   whirlvineHitPad: 11,
   geyserHitPad: 6,
+  blockSnapDistance: 46,
 } as const;
 
 export const RUN = {
@@ -29,6 +30,7 @@ export const SCORE_RULE = {
 export const STORAGE_KEYS = {
   best: 'rot-raid:best:v1',
   muted: 'rot-raid:muted:v1',
+  levels: 'rot-raid:levels:v1',
 } as const;
 
 export const COLORS = {

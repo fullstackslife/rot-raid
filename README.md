@@ -1,6 +1,6 @@
 # Rot Raid
 
-A 60-second top-down heist game. Play as Nib, grab Wobblet from Gristle's Grub Vault, dodge three traps and escape through the Chomp Gate.
+A 60-second top-down heist game. Play as Nib, grab Wobblet from Gristle's Grub Vault, dodge three traps and escape through the Chomp Gate. The title card also opens a 10-level tool-puzzle pack: push crates to plug geysers and jam gates, cross the Whirlvine while it rests, and unlock the levels in order.
 
 - Play: <https://fullstackslife.github.io/rot-raid/>
 - Built with TypeScript, Canvas 2D and Vite. No server, no accounts, no ads and no external requests at runtime.
@@ -13,8 +13,9 @@ A 60-second top-down heist game. Play as Nib, grab Wobblet from Gristle's Grub V
 | Pause / resume | P or Esc | Pause button (top right) |
 | Mute / unmute | M or speaker button | Speaker button (top right) |
 | Start or retry | Enter, Space or R | On-screen buttons |
+| Level pack | LEVELS on the title card; NEXT LEVEL on a win | LEVELS / NEXT LEVEL buttons |
 
-The best score and the mute setting are saved in local storage on the device.
+The best score, the level pack progress and best score per level, and the mute setting are saved in local storage on the device.
 
 ## Development
 

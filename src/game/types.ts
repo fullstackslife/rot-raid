@@ -90,16 +90,36 @@ export interface ExitDef {
   pad: Rect;
 }
 
+/** A pushable crate placed at level start. x and y are its centre. */
+export interface BlockDef {
+  id: string;
+  x: number;
+  y: number;
+  size: number;
+}
+
+/** A pushable crate during a run. Locked crates stay put: one plugs a geyser, one jams a gate. */
+export interface BlockState extends BlockDef {
+  locked: boolean;
+  plugId: string | null;
+  jamId: string | null;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
   owner: string;
+  /** One short line that names the puzzle idea, shown on level select and in the HUD. */
+  idea: string;
+  /** True for levels in the level pack. False for the classic raid. */
+  pack: boolean;
   duration: number;
   start: Vec2;
   loot: LootSpot;
   exit: ExitDef;
   walls: Wall[];
   traps: LevelTrap[];
+  blocks: BlockDef[];
 }
 
 export interface LootCharacterDef {

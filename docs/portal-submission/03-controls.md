@@ -10,8 +10,10 @@ The in-game CONTROLS page (title card and pause card) shows the same list. It sh
 | P or Esc | Pause or resume |
 | M, or the speaker button | Mute or unmute sound |
 | Enter or Space | Start a raid, retry, or resume when paused |
-| R | Retry from the win or lose card |
-| Mouse click | Press any button (RAID, CONTROLS, BACK, RESUME, TRY AGAIN, RAID AGAIN, pause, mute) |
+| R | Retry or replay from the win or lose card |
+| Esc on the LEVELS screen | Go back |
+| Mouse click | Press any button (RAID, LEVELS, CONTROLS, BACK, RESUME, NEXT LEVEL, TRY AGAIN, RAID AGAIN, pause, mute) |
+| Walk into a crate | Push it. Push a crate onto a Gloop Geyser vent to plug it, or into a Chomp Gate gap to jam it open. |
 
 Notes:
 
@@ -27,6 +29,7 @@ Notes:
 | Pause button (top right) | Pause or resume |
 | Speaker button (top right) | Mute or unmute sound |
 | RAID / RESUME / TRY AGAIN / RAID AGAIN buttons | Start, resume or retry |
+| LEVELS / NEXT LEVEL / BACK buttons | Open level select, play the next level, go back |
 | CONTROLS / BACK buttons | Open or close the controls page |
 
 Notes:

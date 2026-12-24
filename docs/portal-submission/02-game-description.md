@@ -15,7 +15,7 @@
 
 ## Short description (84 characters)
 
-> A 60-second heist: grab Wobblet from Gristle's Grub Vault, dodge three traps and escape.
+> A 60-second heist: grab Wobblet from Gristle's Grub Vault, dodge three traps and escape. Then take on 10 tool-puzzle levels that unlock in order.
 
 Shorter one-liner (44 characters):
 

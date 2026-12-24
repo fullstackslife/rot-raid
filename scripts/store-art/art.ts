@@ -653,6 +653,212 @@ function drawAnimFrame(tRaw: number): void {
   ctx.restore();
 }
 
+// ---------------------------------------------------------------------------
+// CrazyGames covers: 800x1200 (2:3) and 800x800 (1:1), same key-art style, title only
+// ---------------------------------------------------------------------------
+
+function drawTitleLogo(cx: number, cy: number, fontSize: number, rotation: number): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rotation);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.font = `900 ${fontSize}px ${FONT_DISPLAY}`;
+  const rotWidth = ctx.measureText('ROT ').width;
+  const raidWidth = ctx.measureText('RAID').width;
+  const total = rotWidth + raidWidth;
+  const left = -total / 2;
+  const drawWord = (word: string, x: number, fill: string | CanvasGradient): void => {
+    ctx.textAlign = 'left';
+    ctx.lineWidth = fontSize * 0.13;
+    ctx.strokeStyle = '#12092c';
+    ctx.strokeText(word, x, fontSize * 0.06);
+    ctx.fillStyle = '#12092c';
+    ctx.fillText(word, x + fontSize * 0.03, fontSize * 0.095);
+    ctx.fillStyle = fill;
+    ctx.fillText(word, x, 0);
+  };
+  const limeGradient = ctx.createLinearGradient(0, -fontSize * 0.48, 0, fontSize * 0.51);
+  limeGradient.addColorStop(0, '#e6ffad');
+  limeGradient.addColorStop(0.5, '#b8ff4f');
+  limeGradient.addColorStop(1, '#6cc72b');
+  drawWord('ROT', left, COLORS.cream);
+  drawWord('RAID', left + rotWidth, limeGradient);
+  ctx.restore();
+}
+
+function drawCoverSparkles(points: Array<[number, number, number, string, number]>): void {
+  for (const [x, y, size, color, alpha] of points) {
+    sparkle(x, y, size, color, alpha);
+  }
+}
+
+function drawPortraitCover(): void {
+  const W = 800;
+  const H = 1200;
+  canvas.width = W;
+  canvas.height = H;
+
+  background(W, H);
+  glow(400, 900, 560, COLORS.lime, 0.2);
+  glow(80, 200, 380, COLORS.pink, 0.18);
+  glow(730, 300, 360, COLORS.teal, 0.15);
+
+  checkerPanel(24, 500, 764, 720, 60, -0.03);
+
+  drawTitleLogo(400, 168, 132, -0.024);
+
+  // Traps above and below Nib.
+  whirlAt(128, 690, 146, 1.1, T_WHIRL);
+  gateAt(672, 508, 46, 248, 1.02, T_GATE_CLOSED);
+  geyserAt(586, 1022, 88, 1.0, T_GEYSER);
+  glow(700, 800, 150, COLORS.lime, 0.22);
+
+  speedStreaks(
+    [
+      [256, 892, 70, 15, 0.42],
+      [240, 930, 90, 10, 0.3],
+      [258, 966, 58, 7, 0.22],
+    ],
+    COLORS.teal,
+  );
+  player(392, 902, 0.95, -0.3, 5.1, true, true);
+
+  drawCoverSparkles([
+    [398, 700, 20, COLORS.yellow, 0.95],
+    [298, 772, 13, COLORS.cream, 0.9],
+    [494, 786, 14, COLORS.pink, 0.9],
+    [560, 716, 11, COLORS.lime, 0.85],
+    [688, 868, 13, COLORS.yellow, 0.8],
+    [150, 980, 12, COLORS.cream, 0.7],
+    [716, 1060, 11, COLORS.lime, 0.7],
+  ]);
+
+  vignette(W, H, 0.45);
+}
+
+function drawSquareCover(): void {
+  const W = 800;
+  const H = 800;
+  canvas.width = W;
+  canvas.height = H;
+
+  background(W, H);
+  glow(380, 620, 440, COLORS.lime, 0.2);
+  glow(70, 150, 320, COLORS.pink, 0.18);
+  glow(730, 240, 320, COLORS.teal, 0.15);
+
+  checkerPanel(22, 330, 760, 470, 56, -0.03);
+
+  drawTitleLogo(400, 128, 126, -0.024);
+
+  whirlAt(126, 488, 138, 1.04, T_WHIRL);
+  gateAt(686, 372, 44, 232, 0.96, T_GATE_CLOSED);
+  geyserAt(604, 652, 80, 0.94, T_GEYSER);
+  glow(720, 560, 140, COLORS.lime, 0.22);
+
+  speedStreaks(
+    [
+      [252, 604, 66, 14, 0.42],
+      [238, 638, 84, 9, 0.3],
+      [254, 670, 54, 7, 0.22],
+    ],
+    COLORS.teal,
+  );
+  player(388, 612, 0.95, -0.28, 4.4, true, true);
+
+  drawCoverSparkles([
+    [396, 438, 18, COLORS.yellow, 0.95],
+    [306, 502, 12, COLORS.cream, 0.9],
+    [486, 514, 13, COLORS.pink, 0.9],
+    [540, 452, 10, COLORS.lime, 0.85],
+    [700, 606, 12, COLORS.yellow, 0.8],
+    [160, 690, 11, COLORS.cream, 0.7],
+    [722, 720, 10, COLORS.lime, 0.7],
+  ]);
+
+  vignette(W, H, 0.45);
+}
+
+/**
+ * 1080x1620 background for the CrazyGames 2:3 portrait preview video. The gameplay
+ * screen sits in the dark window at x=38..1042, y=470..1035 (16:9), so the portrait
+ * video shows real gameplay in a full-art portrait frame with no black bars.
+ */
+function drawPortraitVideoFrame(): void {
+  const W = 1080;
+  const H = 1620;
+  canvas.width = W;
+  canvas.height = H;
+
+  ctx.save();
+  ctx.scale(W / 800, H / 1200);
+
+  background(800, 1200);
+  glow(80, 150, 380, COLORS.pink, 0.18);
+  glow(730, 180, 360, COLORS.teal, 0.15);
+  glow(400, 1010, 520, COLORS.lime, 0.2);
+
+  drawTitleLogo(400, 168, 124, -0.024);
+
+  // Dark 16:9 window: x 28..772, y 348..766 in design space.
+  const wx = 28;
+  const wy = 348;
+  const ww = 744;
+  const wh = 419;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, .6)';
+  ctx.shadowBlur = 26;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = '#0b0620';
+  ctx.beginPath();
+  ctx.roundRect(wx, wy, ww, wh, 22);
+  ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = 'rgba(12, 6, 30, .95)';
+  ctx.beginPath();
+  ctx.roundRect(wx, wy, ww, wh, 22);
+  ctx.stroke();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(184, 255, 79, .7)';
+  ctx.beginPath();
+  ctx.roundRect(wx - 5, wy - 5, ww + 10, wh + 10, 26);
+  ctx.stroke();
+
+  // Lower art band: checker floor, Nib sprinting with Wobblet, traps behind.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 778, 800, 422);
+  ctx.clip();
+  checkerPanel(16, 764, 776, 520, 58, -0.03);
+  whirlAt(118, 1060, 132, 0.98, T_WHIRL);
+  geyserAt(668, 1078, 80, 0.94, T_GEYSER);
+  glow(700, 930, 150, COLORS.lime, 0.22);
+  speedStreaks(
+    [
+      [258, 1052, 58, 13, 0.42],
+      [244, 1084, 76, 9, 0.3],
+      [260, 1116, 48, 7, 0.22],
+    ],
+    COLORS.teal,
+  );
+  player(396, 1084, 0.95, -0.28, 3.7, true, true);
+  drawCoverSparkles([
+    [402, 930, 16, COLORS.yellow, 0.95],
+    [300, 992, 11, COLORS.cream, 0.9],
+    [500, 1004, 12, COLORS.pink, 0.9],
+    [560, 940, 10, COLORS.lime, 0.85],
+    [724, 1016, 11, COLORS.yellow, 0.8],
+    [150, 972, 10, COLORS.cream, 0.7],
+  ]);
+  ctx.restore();
+
+  ctx.restore();
+  vignette(W, H, 0.4);
+}
+
 const which = new URLSearchParams(location.search).get('art') ?? 'key';
 if (which === 'key') {
   drawKeyArt();
@@ -660,6 +866,12 @@ if (which === 'key') {
   drawPokiSquare();
 } else if (which === 'icon') {
   drawIcon();
+} else if (which === 'cover-portrait') {
+  drawPortraitCover();
+} else if (which === 'cover-square') {
+  drawSquareCover();
+} else if (which === 'frame-portrait') {
+  drawPortraitVideoFrame();
 } else if (which === 'anim') {
   drawAnimFrame(0);
   (window as unknown as { __animInfo?: { loop: number; fps: number; frames: number } }).__animInfo = {

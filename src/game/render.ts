@@ -7,8 +7,10 @@ import {
   easeInOutCubic,
 } from './geometry';
 import { formatClock, formatScore } from './scoring';
-import { trapPose, type ChompGatePose, type GeyserPose, type WhirlvinePose } from './traps';
+import { effectiveTrapPose } from './tools';
+import type { ChompGatePose, GeyserPose, WhirlvinePose } from './traps';
 import type {
+  BlockState,
   ChompGateTrap,
   FloatingText,
   GamePhase,
@@ -30,8 +32,11 @@ export interface RenderState {
   player: PlayerState;
   hasLoot: boolean;
   best: number;
+  /** Short HUD tag such as "LEVEL 3/10". Empty for the classic raid. */
+  levelTag: string;
   level: LevelDef;
   loot: LootCharacterDef;
+  blocks: readonly BlockState[];
   particles: Particle[];
   floatingTexts: FloatingText[];
   shake: number;
@@ -457,7 +462,7 @@ export function drawNib(
 // Base floor and pads
 // ---------------------------------------------------------------------------
 
-function drawFloor(ctx: CanvasRenderingContext2D): void {
+function drawFloor(ctx: CanvasRenderingContext2D, level: LevelDef): void {
   const bg = ctx.createRadialGradient(640, 360, 60, 640, 360, 780);
   bg.addColorStop(0, '#281b55');
   bg.addColorStop(1, COLORS.bgDeep);
@@ -498,12 +503,17 @@ function drawFloor(ctx: CanvasRenderingContext2D): void {
     ctx.stroke();
   }
 
-  // Soft floor glows mark the three points of interest
-  drawGlow(ctx, 236, 602, 190, COLORS.teal, 0.16);
-  drawGlow(ctx, 937, 196, 210, COLORS.lime, 0.14);
-  drawGlow(ctx, 1183, 552, 150, COLORS.lime, 0.12);
-  drawGlow(ctx, 700, 500, 170, COLORS.purple, 0.12);
-  drawGlow(ctx, 470, 226, 180, COLORS.red, 0.08);
+  // Soft floor glows mark the start, Wobblet, the exit and each trap
+  drawGlow(ctx, level.start.x, level.start.y, 190, COLORS.teal, 0.16);
+  drawGlow(ctx, level.loot.x, level.loot.y, 210, COLORS.lime, 0.14);
+  drawGlow(ctx, level.exit.x, level.exit.y, 150, COLORS.lime, 0.12);
+  for (const trap of level.traps) {
+    if (trap.type === 'geyser') {
+      drawGlow(ctx, trap.x, trap.y, 170, COLORS.purple, 0.12);
+    } else if (trap.type === 'whirlvine') {
+      drawGlow(ctx, trap.x, trap.y, trap.reach + 30, COLORS.red, 0.08);
+    }
+  }
 
   // Grime splats
   const splats: Array<[number, number, number, number, string, number]> = [
@@ -524,22 +534,50 @@ function drawFloor(ctx: CanvasRenderingContext2D): void {
   }
   ctx.restore();
 
-  // Base name watermarked on the floor
+  // Level name watermarked on the floor, wrapped to at most two short lines
   ctx.save();
   ctx.globalAlpha = 0.26;
   ctx.fillStyle = COLORS.cream;
   setFont(ctx, 20, 900, FONT_DISPLAY);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText("GRISTLE'S", 62, 176);
-  ctx.fillText('GRUB VAULT', 62, 201);
+  const lines = wrapFloorName(level.name.toUpperCase());
+  lines.forEach((line, index) => {
+    ctx.fillText(line, 62, 176 + index * 25);
+  });
   ctx.restore();
   ctx.restore();
 }
 
-function drawStartPad(ctx: CanvasRenderingContext2D): void {
-  const x = 168;
-  const y = 552;
+/** Splits a level name into at most two lines of about 12 characters each. */
+function wrapFloorName(name: string): string[] {
+  if (name.length <= 13) {
+    return [name];
+  }
+  const words = name.split(' ');
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const next = current ? `${current} ${word}` : word;
+    if (next.length > 13 && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  }
+  if (current) {
+    lines.push(current);
+  }
+  if (lines.length > 2) {
+    return [lines.slice(0, 2).join(' ').slice(0, 16), lines.slice(2).join(' ').slice(0, 16)];
+  }
+  return lines;
+}
+
+function drawStartPad(ctx: CanvasRenderingContext2D, s: RenderState): void {
+  const x = s.level.start.x - 68;
+  const y = s.level.start.y - 54;
   const w = 136;
   const h = 98;
   fillRR(ctx, x, y, w, h, 22, hexToRgba(COLORS.teal, 0.11), hexToRgba(COLORS.teal, 0.55), 2.5);
@@ -643,11 +681,13 @@ function drawExitPad(ctx: CanvasRenderingContext2D, s: RenderState): void {
 function drawLootNook(ctx: CanvasRenderingContext2D, s: RenderState): void {
   const { loot } = s.level;
 
-  // Rug inside Wobblet's nook
-  fillRR(ctx, 834, 120, 186, 148, 18, hexToRgba(COLORS.pink, 0.075), hexToRgba(COLORS.pink, 0.25), 2.5);
+  // Rug under Wobblet
+  const rugX = loot.x - 93;
+  const rugY = loot.y - 72;
+  fillRR(ctx, rugX, rugY, 186, 148, 18, hexToRgba(COLORS.pink, 0.075), hexToRgba(COLORS.pink, 0.25), 2.5);
   ctx.save();
   ctx.setLineDash([7, 7]);
-  rr(ctx, 844, 130, 166, 128, 13);
+  rr(ctx, rugX + 10, rugY + 10, 166, 128, 13);
   ctx.strokeStyle = hexToRgba(COLORS.pink, 0.22);
   ctx.lineWidth = 2;
   ctx.stroke();
@@ -673,7 +713,7 @@ function drawLootNook(ctx: CanvasRenderingContext2D, s: RenderState): void {
   const label = s.hasLoot ? 'EMPTY!' : s.loot.name.toUpperCase();
   const labelColor = s.hasLoot ? COLORS.muted : COLORS.pink;
   const labelWidth = 108;
-  const labelY = 122;
+  const labelY = Math.max(120, loot.y - 70);
   fillRR(
     ctx,
     loot.x - labelWidth / 2,
@@ -719,7 +759,7 @@ function drawTrapZones(ctx: CanvasRenderingContext2D, s: RenderState, trapTime: 
   ctx.clip();
 
   for (const trap of s.level.traps) {
-    const pose = trapPose(trap, trapTime);
+    const pose = effectiveTrapPose(trap, trapTime, s.blocks);
 
     if (trap.type === 'whirlvine' && pose.type === 'whirlvine') {
       const active = pose.phase === 'spinning';
@@ -790,10 +830,10 @@ function drawTrapLabels(ctx: CanvasRenderingContext2D, level: LevelDef): void {
       y += trap.radius + 24;
       ctx.textAlign = 'center';
     } else {
-      // Center the label just left of the partition so the wall never hides it.
-      x -= 10;
-      y += trap.h + 34;
-      ctx.textAlign = 'right';
+      // Centered under the gate gap.
+      x += trap.w / 2;
+      y += trap.h + 26;
+      ctx.textAlign = 'center';
     }
     ctx.strokeText(trap.label.toUpperCase(), x, y);
     ctx.fillText(trap.label.toUpperCase(), x, y);
@@ -1438,12 +1478,12 @@ function drawHud(ctx: CanvasRenderingContext2D, s: RenderState): void {
     drawHeart(ctx, 46 + i * 37, 16, 29, i < s.player.hearts);
   }
 
-  // Best score
+  // Best score, with the pack level tag when one is set
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = COLORS.muted;
   setFont(ctx, 16, 800, FONT_UI);
-  ctx.fillText(`BEST  ${formatScore(s.best)}`, 30, 58);
+  ctx.fillText(s.levelTag ? `${s.levelTag} · BEST ${formatScore(s.best)}` : `BEST  ${formatScore(s.best)}`, 30, 58);
 
   // Timer
   const low = s.phase === 'playing' && s.timeLeft <= 10;
@@ -1536,8 +1576,8 @@ export function renderGame(ctx: CanvasRenderingContext2D, s: RenderState): void 
     ctx.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
   }
 
-  drawFloor(ctx);
-  drawStartPad(ctx);
+  drawFloor(ctx, s.level);
+  drawStartPad(ctx, s);
   drawExitPad(ctx, s);
   drawLootNook(ctx, s);
   drawTrapZones(ctx, s, trapTime);
@@ -1549,17 +1589,39 @@ export function renderGame(ctx: CanvasRenderingContext2D, s: RenderState): void 
 
   // Trap bodies
   for (const trap of s.level.traps) {
-    const pose = trapPose(trap, trapTime);
+    const pose = effectiveTrapPose(trap, trapTime, s.blocks);
     if (trap.type === 'chompGate' && pose.type === 'chompGate') {
       drawChompGate(ctx, trap, pose, trapTime);
     }
   }
   for (const trap of s.level.traps) {
-    const pose = trapPose(trap, trapTime);
+    const pose = effectiveTrapPose(trap, trapTime, s.blocks);
     if (trap.type === 'geyser' && pose.type === 'geyser') {
       drawGeyser(ctx, trap, pose, trapTime);
     } else if (trap.type === 'whirlvine' && pose.type === 'whirlvine') {
       drawWhirlvine(ctx, trap, pose, trapTime);
+    }
+  }
+
+  // Pushable crates sit above the floors and trap vents, so a plugged vent
+  // and a jammed gate both read at a glance.
+  for (const block of s.blocks) {
+    const rect = {
+      kind: 'crate' as const,
+      x: block.x - block.size / 2,
+      y: block.y - block.size / 2,
+      w: block.size,
+      h: block.size,
+    };
+    drawWall(ctx, rect);
+    if (block.locked) {
+      ctx.save();
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = hexToRgba(COLORS.lime, 0.85);
+      ctx.lineWidth = 3;
+      rr(ctx, rect.x - 5, rect.y - 5, rect.w + 10, rect.h + 10, 10);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 

@@ -14,9 +14,10 @@ import type { InputController } from './input';
 import { ACTIVE_LEVEL } from './levels';
 import { renderGame, type RenderState } from './render';
 import { isNewBest, scoreEscape } from './scoring';
-import { readBest, writeBest } from './storage';
-import { trapPose } from './traps';
+import { readBest, readLevelBest, writeBest, writeLevelBest } from './storage';
+import { applyBlockRules, blockRect, effectiveTrapPose, gateRect, isGateJammed, rectsOverlap } from './tools';
 import type {
+  BlockState,
   ChompGateTrap,
   FloatingText,
   GamePhase,
@@ -38,6 +39,7 @@ export interface RotRaidCallbacks {
 
 export interface GameSnapshot {
   phase: GamePhase;
+  levelId: string;
   runTime: number;
   timeLeft: number;
   hasLoot: boolean;
@@ -48,6 +50,7 @@ export interface GameSnapshot {
   tip: string | null;
   gatePhase: TrapPhase;
   gateOpen: boolean;
+  blocks: Array<{ id: string; x: number; y: number; locked: boolean; plugId: string | null; jamId: string | null }>;
   particleCount: number;
   result: RunResult | null;
 }
@@ -58,11 +61,13 @@ export interface GameSnapshot {
  * changing this loop.
  */
 export class RotRaidGame implements RenderState {
-  readonly level: LevelDef;
-  readonly loot: LootCharacterDef;
+  level: LevelDef;
+  levelTag = '';
+  loot: LootCharacterDef;
   readonly player: PlayerState;
   readonly particles: Particle[] = [];
   readonly floatingTexts: FloatingText[] = [];
+  blocks: BlockState[] = [];
 
   phase: GamePhase = 'title';
   visualTime = 0;
@@ -78,7 +83,6 @@ export class RotRaidGame implements RenderState {
   private tipUntil = 0;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly bounds: Bounds;
-  private readonly chompGate: ChompGateTrap;
   private readonly lastPhases: Partial<Record<string, TrapPhase>> = {};
   private lastTs: number | null = null;
   private skipNextDt = false;
@@ -99,16 +103,9 @@ export class RotRaidGame implements RenderState {
     this.ctx = context;
     this.level = level;
     this.loot = getLootCharacter(level.loot.characterId);
-    this.best = readBest();
+    this.best = level.pack ? readLevelBest(level.id) : readBest();
     this.timeLeft = level.duration;
-
-    const gate = level.traps.find(
-      (trap): trap is ChompGateTrap => trap.type === 'chompGate',
-    );
-    if (!gate) {
-      throw new Error(`Level ${level.id} needs one Chomp Gate trap.`);
-    }
-    this.chompGate = gate;
+    this.resetBlocks();
 
     const radius = PHYSICS.playerRadius;
     this.bounds = {
@@ -138,6 +135,48 @@ export class RotRaidGame implements RenderState {
     return this.getTip();
   }
 
+  /** Switches the loaded level. The next startRun uses this level and its saved best. */
+  setLevel(level: LevelDef, tag = ''): void {
+    this.level = level;
+    this.levelTag = tag;
+    this.loot = getLootCharacter(level.loot.characterId);
+    this.best = level.pack ? readLevelBest(level.id) : readBest();
+    this.timeLeft = level.duration;
+    this.runTime = 0;
+    this.hasLoot = false;
+    this.result = null;
+    this.resetBlocks();
+    this.resetPlayer();
+    this.resetTrapPhaseCache(0);
+  }
+
+  private resetBlocks(): void {
+    this.blocks = this.level.blocks.map((def) => ({
+      id: def.id,
+      x: def.x,
+      y: def.y,
+      size: def.size,
+      locked: false,
+      plugId: null,
+      jamId: null,
+    }));
+  }
+
+  private resetPlayer(): void {
+    this.player.x = this.level.start.x;
+    this.player.y = this.level.start.y;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.player.facing.x = 1;
+    this.player.facing.y = 0;
+    this.player.hearts = PHYSICS.maxHearts;
+    this.player.invuln = 0;
+  }
+
+  private gates(): ChompGateTrap[] {
+    return this.level.traps.filter((trap): trap is ChompGateTrap => trap.type === 'chompGate');
+  }
+
   startRun(): void {
     this.sound.unlock();
     this.input.clear();
@@ -156,19 +195,17 @@ export class RotRaidGame implements RenderState {
     this.lastTickSecond = -1;
     this.skipNextDt = true;
 
-    this.player.x = this.level.start.x;
-    this.player.y = this.level.start.y;
-    this.player.vx = 0;
-    this.player.vy = 0;
-    this.player.facing.x = 1;
-    this.player.facing.y = 0;
-    this.player.hearts = PHYSICS.maxHearts;
-    this.player.invuln = 0;
+    this.resetBlocks();
+    this.resetPlayer();
 
     this.resetTrapPhaseCache(0);
     this.sound.start();
     this.callbacks.onPhaseChange('playing', null);
-    this.callbacks.onAnnounce?.('Raid started. Steal Wobblet from the top-right nook, then run to the exit.');
+    this.callbacks.onAnnounce?.(
+      this.level.pack
+        ? `Level started. ${this.level.idea}`
+        : 'Raid started. Steal Wobblet from the top-right nook, then run to the exit.',
+    );
   }
 
   pause(): void {
@@ -198,9 +235,13 @@ export class RotRaidGame implements RenderState {
   }
 
   getSnapshot(): GameSnapshot {
-    const gatePose = trapPose(this.chompGate, this.runTime);
+    const gate = this.gates()[0];
+    const gatePose = gate ? effectiveTrapPose(gate, this.runTime, this.blocks) : null;
+    const gatePhase: TrapPhase =
+      gatePose && gatePose.type === 'chompGate' ? gatePose.phase : 'open';
     return {
       phase: this.phase,
+      levelId: this.level.id,
       runTime: this.runTime,
       timeLeft: this.timeLeft,
       hasLoot: this.hasLoot,
@@ -209,8 +250,16 @@ export class RotRaidGame implements RenderState {
       y: this.player.y,
       best: this.best,
       tip: this.tip,
-      gatePhase: gatePose.phase,
-      gateOpen: gatePose.phase === 'open',
+      gatePhase,
+      gateOpen: gatePhase === 'open',
+      blocks: this.blocks.map((block) => ({
+        id: block.id,
+        x: block.x,
+        y: block.y,
+        locked: block.locked,
+        plugId: block.plugId,
+        jamId: block.jamId,
+      })),
       particleCount: this.particles.length,
       result: this.result,
     };
@@ -231,7 +280,7 @@ export class RotRaidGame implements RenderState {
 
   debugHurtPlayer(source: HitSource = 'whirlvine'): void {
     this.player.invuln = 0;
-    this.hurtPlayer(source, 1, 0, this.level.walls, false);
+    this.hurtPlayer(source, 1, 0, this.solidWalls(this.level.walls), false);
   }
 
   private readonly frame = (timestamp: number): void => {
@@ -254,7 +303,7 @@ export class RotRaidGame implements RenderState {
 
   private resetTrapPhaseCache(time: number): void {
     for (const trap of this.level.traps) {
-      this.lastPhases[trap.id] = trapPose(trap, time).phase;
+      this.lastPhases[trap.id] = effectiveTrapPose(trap, time, this.blocks).phase;
     }
   }
 
@@ -262,9 +311,9 @@ export class RotRaidGame implements RenderState {
     this.runTime += dt;
     this.timeLeft = Math.max(0, this.level.duration - this.runTime);
 
-    // Trap audio cues, plus the only moment the gate can snap on Nib.
+    // Trap audio cues, plus the only moment a gate can snap on Nib.
     for (const trap of this.level.traps) {
-      const pose = trapPose(trap, this.runTime);
+      const pose = effectiveTrapPose(trap, this.runTime, this.blocks);
       const previous = this.lastPhases[trap.id];
 
       if (trap.type === 'whirlvine' && pose.type === 'whirlvine') {
@@ -294,16 +343,19 @@ export class RotRaidGame implements RenderState {
       this.lastPhases[trap.id] = pose.phase;
     }
 
-    // The closed gate joins the wall list, so Nib cannot walk through shut jaws.
-    const gatePose = trapPose(this.chompGate, this.runTime);
-    const gateClosed = gatePose.type === 'chompGate' && gatePose.phase === 'closed';
-    const gateRect: Rect = {
-      x: this.chompGate.x,
-      y: this.chompGate.y,
-      w: this.chompGate.w,
-      h: this.chompGate.h,
-    };
-    const walls: readonly Rect[] = gateClosed ? [...this.level.walls, gateRect] : this.level.walls;
+    // Every shut gate joins the wall list, so Nib cannot walk through shut jaws.
+    // A gate jammed by a crate stays open and never counts as a wall.
+    const closedGates: Rect[] = [];
+    for (const trap of this.level.traps) {
+      if (trap.type !== 'chompGate') {
+        continue;
+      }
+      const pose = effectiveTrapPose(trap, this.runTime, this.blocks);
+      if (pose.type === 'chompGate' && pose.phase === 'closed') {
+        closedGates.push(gateRect(trap));
+      }
+    }
+    const walls: readonly Rect[] = closedGates.length > 0 ? [...this.level.walls, ...closedGates] : this.level.walls;
 
     // Movement: keyboard or touch stick feeds the same vector.
     const move = this.input.getMove();
@@ -325,14 +377,7 @@ export class RotRaidGame implements RenderState {
       }
     }
 
-    moveCircleWithWalls(
-      this.player,
-      this.player.vx * dt,
-      this.player.vy * dt,
-      this.player.r,
-      walls,
-      this.bounds,
-    );
+    this.movePlayerWithBlocks(dt, walls);
 
     if (this.player.invuln > 0) {
       this.player.invuln = Math.max(0, this.player.invuln - dt);
@@ -369,8 +414,9 @@ export class RotRaidGame implements RenderState {
 
     // Trap damage
     if (this.player.invuln <= 0) {
+      const knockWalls = this.solidWalls(walls);
       for (const trap of this.level.traps) {
-        const pose = trapPose(trap, this.runTime);
+        const pose = effectiveTrapPose(trap, this.runTime, this.blocks);
         if (trap.type === 'whirlvine' && pose.type === 'whirlvine' && pose.phase === 'spinning') {
           const tipX = trap.x + Math.cos(pose.angle) * trap.reach;
           const tipY = trap.y + Math.sin(pose.angle) * trap.reach;
@@ -390,7 +436,7 @@ export class RotRaidGame implements RenderState {
               d > 0.001
                 ? { x: dx / d, y: dy / d }
                 : normalize(this.player.x - trap.x, this.player.y - trap.y);
-            this.hurtPlayer('whirlvine', dir.x, dir.y, walls, true);
+            this.hurtPlayer('whirlvine', dir.x, dir.y, knockWalls, true);
             if (this.phase !== 'playing') {
               return;
             }
@@ -404,7 +450,7 @@ export class RotRaidGame implements RenderState {
               d > 0.001
                 ? { x: dx / d, y: dy / d }
                 : { x: -this.player.facing.x, y: -this.player.facing.y };
-            this.hurtPlayer('geyser', dir.x, dir.y, walls, true);
+            this.hurtPlayer('geyser', dir.x, dir.y, knockWalls, true);
             if (this.phase !== 'playing') {
               return;
             }
@@ -424,6 +470,174 @@ export class RotRaidGame implements RenderState {
       this.lastTickSecond = second;
       this.sound.tick();
     }
+  }
+
+  /** Static walls plus crates, for knockback and other non-pushing moves. */
+  private solidWalls(walls: readonly Rect[]): readonly Rect[] {
+    return [...walls, ...this.blocks.map(blockRect)];
+  }
+
+  /** Walls plus every gate gap that is shut right now, plus every crate except one. */
+  private wallsForBlock(block: BlockState): Rect[] {
+    const rects: Rect[] = [...this.level.walls];
+    for (const trap of this.level.traps) {
+      if (trap.type !== 'chompGate') {
+        continue;
+      }
+      const pose = effectiveTrapPose(trap, this.runTime, this.blocks);
+      if (pose.type === 'chompGate' && pose.phase === 'closed') {
+        rects.push(gateRect(trap));
+      }
+    }
+    for (const other of this.blocks) {
+      if (other !== block) {
+        rects.push(blockRect(other));
+      }
+    }
+    return rects;
+  }
+
+  /** Moves Nib in short steps. Crates block the way and move when Nib pushes them. */
+  private movePlayerWithBlocks(dt: number, walls: readonly Rect[]): void {
+    const dx = this.player.vx * dt;
+    const dy = this.player.vy * dt;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 6));
+    const stepX = dx / steps;
+    const stepY = dy / steps;
+    for (let i = 0; i < steps; i += 1) {
+      if (stepX !== 0) {
+        this.movePlayerAxis('x', stepX, walls);
+      }
+      if (stepY !== 0) {
+        this.movePlayerAxis('y', stepY, walls);
+      }
+    }
+  }
+
+  private movePlayerAxis(axis: 'x' | 'y', amount: number, walls: readonly Rect[]): void {
+    const p = this.player;
+    const r = p.r;
+    if (axis === 'x') {
+      moveCircleWithWalls(p, amount, 0, r, walls, this.bounds);
+    } else {
+      moveCircleWithWalls(p, 0, amount, r, walls, this.bounds);
+    }
+
+    for (const block of this.blocks) {
+      const rect = blockRect(block);
+      if (!circleHitsRect(p.x, p.y, r, rect)) {
+        continue;
+      }
+      if (this.pushOrStopAtBlock(block, rect, axis, amount)) {
+        continue;
+      }
+      // Corner or side contact: slide Nib out of the crate along the contact normal.
+      const nearX = clamp(p.x, rect.x, rect.x + rect.w);
+      const nearY = clamp(p.y, rect.y, rect.y + rect.h);
+      let nx = p.x - nearX;
+      let ny = p.y - nearY;
+      const d = Math.hypot(nx, ny);
+      if (d > 0.001) {
+        nx /= d;
+        ny /= d;
+        const overlap = r - d;
+        if (axis === 'x') {
+          p.x += nx * overlap;
+        } else {
+          p.y += ny * overlap;
+        }
+      } else if (axis === 'x') {
+        p.x = amount > 0 ? rect.x - r : rect.x + rect.w + r;
+      } else {
+        p.y = amount > 0 ? rect.y - r : rect.y + rect.h + r;
+      }
+      p.x = clamp(p.x, this.bounds.minX, this.bounds.maxX);
+      p.y = clamp(p.y, this.bounds.minY, this.bounds.maxY);
+    }
+  }
+
+  /**
+   * Flat face contact: try to push the crate. Returns false for corner contact so the
+   * caller can slide Nib out. When the crate cannot move, Nib stops at the face.
+   */
+  private pushOrStopAtBlock(
+    block: BlockState,
+    rect: Rect,
+    axis: 'x' | 'y',
+    amount: number,
+  ): boolean {
+    if (amount === 0) {
+      return false;
+    }
+    const p = this.player;
+    const r = p.r;
+    const dir = Math.sign(amount);
+    const aligned =
+      axis === 'x'
+        ? Math.abs(p.y - block.y) <= block.size / 2
+        : Math.abs(p.x - block.x) <= block.size / 2;
+    const approaching =
+      axis === 'x'
+        ? dir > 0
+          ? p.x <= block.x
+          : p.x >= block.x
+        : dir > 0
+          ? p.y <= block.y
+          : p.y >= block.y;
+    if (!aligned || !approaching) {
+      return false;
+    }
+    const penetration =
+      axis === 'x'
+        ? dir > 0
+          ? p.x + r - rect.x
+          : rect.x + rect.w - (p.x - r)
+        : dir > 0
+          ? p.y + r - rect.y
+          : rect.y + rect.h - (p.y - r);
+    if (penetration > 0 && this.tryMoveBlock(block, axis, dir * penetration)) {
+      return true;
+    }
+    if (axis === 'x') {
+      p.x = dir > 0 ? rect.x - r : rect.x + rect.w + r;
+      p.vx = 0;
+    } else {
+      p.y = dir > 0 ? rect.y - r : rect.y + rect.h + r;
+      p.vy = 0;
+    }
+    return true;
+  }
+
+  private tryMoveBlock(block: BlockState, axis: 'x' | 'y', delta: number): boolean {
+    if (block.locked || delta === 0) {
+      return false;
+    }
+    const nx = block.x + (axis === 'x' ? delta : 0);
+    const ny = block.y + (axis === 'y' ? delta : 0);
+    const candidate: Rect = {
+      x: nx - block.size / 2,
+      y: ny - block.size / 2,
+      w: block.size,
+      h: block.size,
+    };
+    // Crates stay on the playfield floor.
+    if (
+      candidate.x < 40 ||
+      candidate.y < 102 ||
+      candidate.x + candidate.w > 1240 ||
+      candidate.y + candidate.h > 682
+    ) {
+      return false;
+    }
+    for (const wall of this.wallsForBlock(block)) {
+      if (rectsOverlap(candidate, wall)) {
+        return false;
+      }
+    }
+    block.x = nx;
+    block.y = ny;
+    applyBlockRules(this.level, block);
+    return true;
   }
 
   private chompPlayerIfInGap(gate: ChompGateTrap): void {
@@ -526,7 +740,11 @@ export class RotRaidGame implements RenderState {
     const newBest = isNewBest(breakdown.total, previousBest);
     if (newBest) {
       this.best = breakdown.total;
-      writeBest(this.best);
+      if (this.level.pack) {
+        writeLevelBest(this.level.id, this.best);
+      } else {
+        writeBest(this.best);
+      }
     }
 
     const result: RunResult = {
@@ -594,14 +812,29 @@ export class RotRaidGame implements RenderState {
     if (this.tipText && this.visualTime < this.tipUntil) {
       return this.tipText;
     }
+    // Show the one-line puzzle idea at the start of every pack level.
+    if (this.level.pack && this.runTime < 4.5) {
+      return this.level.idea;
+    }
 
-    const gatePose = trapPose(this.chompGate, this.runTime);
-    const gateX = this.chompGate.x + this.chompGate.w / 2;
-    const gateY = this.chompGate.y + this.chompGate.h / 2;
-    const nearGate = distance(this.player.x, this.player.y, gateX, gateY) < 170;
+    let closedNearGate = false;
+    for (const gate of this.gates()) {
+      if (isGateJammed(gate, this.blocks)) {
+        continue;
+      }
+      const gateX = gate.x + gate.w / 2;
+      const gateY = gate.y + gate.h / 2;
+      if (distance(this.player.x, this.player.y, gateX, gateY) < 170) {
+        const pose = effectiveTrapPose(gate, this.runTime, this.blocks);
+        if (pose.type === 'chompGate' && pose.phase !== 'open') {
+          closedNearGate = true;
+          break;
+        }
+      }
+    }
 
     if (this.hasLoot) {
-      if (nearGate && gatePose.phase !== 'open') {
+      if (closedNearGate) {
         return 'Wait for the Chomp Gate to open!';
       }
       if (this.timeLeft <= 10) {
@@ -616,7 +849,10 @@ export class RotRaidGame implements RenderState {
     if (distance(this.player.x, this.player.y, this.level.loot.x, this.level.loot.y) < 135) {
       return 'Touch Wobblet to steal!';
     }
-    return 'Steal Wobblet from the top-right nook. Dodge the traps!';
+    if (!this.level.pack) {
+      return 'Steal Wobblet from the top-right nook. Dodge the traps!';
+    }
+    return 'Grab Wobblet, then find a way to the EXIT!';
   }
 
   private updateEffects(dt: number): void {

@@ -11,8 +11,17 @@ import {
 } from './game/content';
 import { RotRaidGame, type GameSnapshot } from './game/engine';
 import { InputController } from './game/input';
+import { GRISTLES_GRUB_VAULT, PACK_LEVELS } from './game/levels';
 import { formatScore } from './game/scoring';
-import { readMuted, writeMuted } from './game/storage';
+import {
+  clearedCount,
+  isLevelUnlocked,
+  levelBest,
+  readBest,
+  readMuted,
+  readProgress,
+  writeMuted,
+} from './game/storage';
 import type { GamePhase, HitSource, RunResult } from './game/types';
 
 function requireElement<T extends Element>(selector: string): T {
@@ -47,6 +56,7 @@ function escapeHtml(value: string): string {
 }
 
 function titleMarkup(best: number): string {
+  const cleared = clearedCount(PACK_LEVELS, readProgress());
   return `
     <section class="overlay-card title-card" aria-labelledby="game-title">
       <div class="mascot" aria-hidden="true">
@@ -78,7 +88,39 @@ function titleMarkup(best: number): string {
           <span class="best-pill">BEST <strong>${formatScore(best)}</strong></span>
           <span class="key-hint">or press Enter</span>
         </div>
+        <button class="btn-secondary btn-levels" type="button" data-action="levels">
+          LEVELS <span class="btn-count">${cleared}/${PACK_LEVELS.length}</span>
+        </button>
         <button class="btn-secondary" type="button" data-action="controls">CONTROLS</button>
+      </div>
+    </section>
+  `;
+}
+
+function levelsMarkup(): string {
+  const progress = readProgress();
+  const cleared = clearedCount(PACK_LEVELS, progress);
+  const rows = PACK_LEVELS.map((level, index) => {
+    const unlocked = isLevelUnlocked(PACK_LEVELS, progress, index);
+    const best = levelBest(progress, level.id);
+    const state = best > 0 ? 'cleared' : unlocked ? 'open' : 'locked';
+    const badge = state === 'cleared' ? `✓ ${formatScore(best)}` : state === 'open' ? 'PLAY ▶' : 'LOCKED';
+    return `
+      <button class="level-btn is-${state}" type="button" data-action="level" data-level="${index}" ${unlocked ? '' : 'disabled'}>
+        <span class="level-num">${index + 1}</span>
+        <span class="level-line"><strong class="level-name">${escapeHtml(level.name)}</strong> <span class="level-sep">—</span> <span class="level-idea">${escapeHtml(level.idea)}</span></span>
+        <span class="level-state">${badge}</span>
+      </button>`;
+  }).join('');
+  return `
+    <section class="overlay-card levels-card" aria-labelledby="levels-title">
+      <div class="eyebrow"><span class="eyebrow-dot"></span> Level pack <span class="eyebrow-sep">•</span> ${cleared}/${PACK_LEVELS.length} cleared</div>
+      <h2 class="controls-heading" id="levels-title">LEVELS</h2>
+      <p class="levels-desc">Each level teaches one trick. Clear a level to open the next one. Cleared levels can be replayed for a better best.</p>
+      <div class="level-grid">${rows}</div>
+      <div class="cta-row centered">
+        <button class="btn-secondary" type="button" data-action="back">BACK</button>
+        <span class="key-hint">or press Esc</span>
       </div>
     </section>
   `;
@@ -89,7 +131,7 @@ function pauseMarkup(): string {
     <section class="overlay-card pause-card" aria-labelledby="pause-title">
       <div class="eyebrow"><span class="eyebrow-dot"></span> Take a breath</div>
       <h2 class="result-title small" id="pause-title">PAUSED</h2>
-      <p class="result-sub">The traps will wait. Probably.</p>
+      <p class="result-sub">${mode === 'pack' && packIndex >= 0 ? `Level ${packIndex + 1}/${PACK_LEVELS.length} · ${escapeHtml(PACK_LEVELS[packIndex].name)}` : 'The traps will wait. Probably.'}</p>
       <div class="cta-row centered">
         <button class="btn-primary" type="button" data-action="resume">
           <span>RESUME</span><span class="btn-arrow" aria-hidden="true">▶</span>
@@ -156,9 +198,21 @@ function lossTip(result: RunResult): string {
 function winMarkup(result: RunResult): string {
   const breakdown = result.breakdown ?? { loot: 0, escape: 0, time: 0, hearts: 0, total: result.score };
   const secondsLeft = Math.max(0, Math.ceil(result.timeLeft));
+  const isPack = mode === 'pack' && packIndex >= 0;
+  const hasNext = isPack && packIndex + 1 < PACK_LEVELS.length;
+  const eyebrow = isPack ? `Level ${packIndex + 1}/${PACK_LEVELS.length} cleared` : 'Heist complete';
+  const packActions = hasNext
+    ? `<button class="btn-primary lime" type="button" data-action="next">
+          <span>NEXT LEVEL</span><span class="btn-arrow" aria-hidden="true">▶</span>
+        </button>
+        <button class="btn-secondary" type="button" data-action="levels">LEVELS</button>`
+    : `<button class="btn-primary lime" type="button" data-action="level" data-level="${packIndex}">
+          <span>REPLAY</span><span class="btn-arrow" aria-hidden="true">↻</span>
+        </button>
+        <button class="btn-secondary" type="button" data-action="levels">LEVELS</button>`;
   return `
     <section class="overlay-card result-card win" aria-labelledby="result-title">
-      <div class="eyebrow"><span class="eyebrow-dot"></span> Heist complete</div>
+      <div class="eyebrow"><span class="eyebrow-dot"></span> ${eyebrow}</div>
       <h2 class="result-title" id="result-title">ESCAPED!</h2>
       <p class="result-sub">Wobblet is safe. Gristle's vault is lighter.</p>
       ${result.newBest ? '<div class="new-best">NEW BEST!</div>' : ''}
@@ -173,9 +227,13 @@ function winMarkup(result: RunResult): string {
         <div><span>Hearts left <small>${result.hearts}/${PHYSICS.maxHearts}</small></span><span>+${formatScore(breakdown.hearts)}</span></div>
       </div>
       <div class="cta-row centered">
-        <button class="btn-primary lime" type="button" data-action="start">
+        ${
+          isPack
+            ? packActions
+            : `<button class="btn-primary lime" type="button" data-action="start">
           <span>RAID AGAIN</span><span class="btn-arrow" aria-hidden="true">↻</span>
-        </button>
+        </button>`
+        }
         <div class="meta-stack">
           <span class="best-pill">BEST <strong>${formatScore(result.best)}</strong></span>
           <span class="key-hint">or press R</span>
@@ -200,13 +258,16 @@ function lossMarkup(result: RunResult): string {
           <span class="best-pill">BEST <strong>${formatScore(result.best)}</strong></span>
           <span class="key-hint">or press R</span>
         </div>
+        ${mode === 'pack' ? '<button class="btn-secondary" type="button" data-action="levels">LEVELS</button>' : ''}
       </div>
     </section>
   `;
 }
 
-type ControlsReturn = 'title' | 'paused';
-let controlsReturn: ControlsReturn | null = null;
+type SubScreen = { kind: 'controls'; back: 'title' | 'paused' } | { kind: 'levels' } | null;
+let subScreen: SubScreen = null;
+let mode: 'classic' | 'pack' = 'classic';
+let packIndex = -1;
 
 function paintOverlay(phase: string, markup: string): void {
   overlay.classList.add('is-visible');
@@ -232,14 +293,18 @@ function renderOverlay(phase: GamePhase, result: RunResult | null): void {
     return;
   }
 
-  if (controlsReturn !== null) {
+  if (subScreen?.kind === 'controls') {
     paintOverlay('controls', controlsMarkup());
+    return;
+  }
+  if (subScreen?.kind === 'levels') {
+    paintOverlay('levels', levelsMarkup());
     return;
   }
 
   let markup = '';
   if (phase === 'title') {
-    markup = titleMarkup(game.best);
+    markup = titleMarkup(readBest());
   } else if (phase === 'paused') {
     markup = pauseMarkup();
   } else if (phase === 'won' && result) {
@@ -255,23 +320,70 @@ function openControls(): void {
   if (game.phase !== 'title' && game.phase !== 'paused') {
     return;
   }
-  controlsReturn = game.phase;
+  subScreen = { kind: 'controls', back: game.phase };
   paintOverlay('controls', controlsMarkup());
   liveStatus.textContent = 'Controls page.';
 }
 
-function closeControls(): void {
-  if (controlsReturn === null) {
+function openLevels(): void {
+  if (game.phase !== 'title' && game.phase !== 'won' && game.phase !== 'lost') {
     return;
   }
-  const back = controlsReturn;
-  controlsReturn = null;
-  renderOverlay(back, null);
+  subScreen = { kind: 'levels' };
+  paintOverlay('levels', levelsMarkup());
+  liveStatus.textContent = 'Level select.';
+}
+
+function closeSubScreen(): void {
+  if (subScreen === null) {
+    return;
+  }
+  const closing = subScreen;
+  subScreen = null;
+  if (closing.kind === 'controls') {
+    renderOverlay(closing.back, null);
+  } else {
+    renderOverlay(game.phase === 'playing' ? 'title' : game.phase, game.result);
+  }
+}
+
+function startClassic(): void {
+  mode = 'classic';
+  packIndex = -1;
+  subScreen = null;
+  game.setLevel(GRISTLES_GRUB_VAULT, '');
+  game.startRun();
+}
+
+function startPack(index: number): void {
+  if (!isLevelUnlocked(PACK_LEVELS, readProgress(), index)) {
+    return;
+  }
+  mode = 'pack';
+  packIndex = index;
+  subScreen = null;
+  game.setLevel(PACK_LEVELS[index], `LEVEL ${index + 1}/${PACK_LEVELS.length}`);
+  game.startRun();
+}
+
+/** Retry or replay: classic raid or the current pack level. */
+function startCurrent(): void {
+  if (mode === 'pack' && packIndex >= 0) {
+    startPack(packIndex);
+  } else {
+    startClassic();
+  }
+}
+
+function nextLevel(): void {
+  if (mode === 'pack' && packIndex + 1 < PACK_LEVELS.length) {
+    startPack(packIndex + 1);
+  }
 }
 
 function handlePhaseChange(phase: GamePhase, result: RunResult | null): void {
   if (phase === 'playing') {
-    controlsReturn = null;
+    subScreen = null;
   }
   app.dataset.phase = phase;
   renderOverlay(phase, result);
@@ -327,12 +439,26 @@ overlay.addEventListener('click', (event) => {
   if (action === 'controls') {
     sound.ui();
     openControls();
+  } else if (action === 'levels') {
+    sound.ui();
+    openLevels();
   } else if (action === 'back') {
     sound.ui();
-    closeControls();
+    closeSubScreen();
+  } else if (action === 'level') {
+    const index = Number(button.dataset.level);
+    if (Number.isInteger(index)) {
+      startPack(index);
+    }
+  } else if (action === 'next') {
+    nextLevel();
   } else if (action === 'start') {
     // startRun plays the confirm sound itself.
-    game.startRun();
+    if (game.phase === 'title') {
+      startClassic();
+    } else {
+      startCurrent();
+    }
   } else if (action === 'resume') {
     sound.ui();
     game.resume();
@@ -365,12 +491,17 @@ window.addEventListener('keydown', (event) => {
     return;
   }
 
-  if (controlsReturn !== null) {
-    if (code === 'Escape' || code === 'KeyP' || code === 'Enter' || code === 'Space') {
+  if (subScreen !== null) {
+    if (subScreen.kind === 'controls' && (code === 'Escape' || code === 'KeyP' || code === 'Enter' || code === 'Space')) {
       event.preventDefault();
       sound.unlock();
       sound.ui();
-      closeControls();
+      closeSubScreen();
+    } else if (subScreen.kind === 'levels' && code === 'Escape') {
+      event.preventDefault();
+      sound.unlock();
+      sound.ui();
+      closeSubScreen();
     }
     return;
   }
@@ -392,7 +523,11 @@ window.addEventListener('keydown', (event) => {
     if (game.phase === 'title' || game.phase === 'won' || game.phase === 'lost') {
       event.preventDefault();
       sound.unlock();
-      game.startRun();
+      if (game.phase === 'title') {
+        startClassic();
+      } else {
+        startCurrent();
+      }
     } else if (game.phase === 'paused') {
       event.preventDefault();
       sound.unlock();
@@ -404,7 +539,7 @@ window.addEventListener('keydown', (event) => {
 
   if (code === 'KeyR' && (game.phase === 'won' || game.phase === 'lost')) {
     sound.unlock();
-    game.startRun();
+    startCurrent();
   }
 });
 
@@ -477,6 +612,8 @@ renderOverlay('title', null);
 if (import.meta.env.DEV) {
   const debugApi = {
     start: (): void => game.startRun(),
+    openLevels: (): void => openLevels(),
+    startLevel: (index: number): void => startPack(index),
     snapshot: (): GameSnapshot => game.getSnapshot(),
     teleport: (x: number, y: number): void => game.debugTeleport(x, y),
     setTimeLeft: (seconds: number): void => game.debugSetTimeLeft(seconds),

@@ -55,3 +55,109 @@ export function writeMuted(muted: boolean): void {
     // Sound preference is optional.
   }
 }
+
+// ---------------------------------------------------------------------------
+// Level pack progress. One record per level id with the best score. A level is
+// cleared when its best score is above zero.
+// ---------------------------------------------------------------------------
+
+export interface LevelProgress {
+  best: Record<string, number>;
+}
+
+export function emptyProgress(): LevelProgress {
+  return { best: {} };
+}
+
+export function parseProgress(raw: string | null | undefined): LevelProgress {
+  if (!raw) {
+    return emptyProgress();
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return emptyProgress();
+  }
+  const best: Record<string, number> = {};
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    const source = (parsed as { best?: unknown }).best;
+    if (source && typeof source === 'object' && !Array.isArray(source)) {
+      for (const [id, value] of Object.entries(source as Record<string, unknown>)) {
+        if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+          best[id] = Math.floor(value);
+        }
+      }
+    }
+  }
+  return { best };
+}
+
+export function levelBest(progress: LevelProgress, levelId: string): number {
+  return progress.best[levelId] ?? 0;
+}
+
+export function isLevelCleared(progress: LevelProgress, levelId: string): boolean {
+  return levelBest(progress, levelId) > 0;
+}
+
+/** Level 0 is always open. Any later level opens when the level before it is cleared. */
+export function isLevelUnlocked(
+  levels: readonly { id: string }[],
+  progress: LevelProgress,
+  index: number,
+): boolean {
+  if (index < 0 || index >= levels.length) {
+    return false;
+  }
+  if (index === 0) {
+    return true;
+  }
+  return isLevelCleared(progress, levels[index - 1].id);
+}
+
+export function clearedCount(
+  levels: readonly { id: string }[],
+  progress: LevelProgress,
+): number {
+  return levels.filter((level) => isLevelCleared(progress, level.id)).length;
+}
+
+export function readProgress(storage?: Storage | null): LevelProgress {
+  try {
+    const store = storage === undefined ? getLocalStorage() : storage;
+    return parseProgress(store?.getItem(STORAGE_KEYS.levels));
+  } catch {
+    return emptyProgress();
+  }
+}
+
+export function writeProgress(progress: LevelProgress, storage?: Storage | null): void {
+  try {
+    const store = storage === undefined ? getLocalStorage() : storage;
+    store?.setItem(STORAGE_KEYS.levels, JSON.stringify(progress));
+  } catch {
+    // Progress is optional. The level pack still works when saving is blocked.
+  }
+}
+
+export function readLevelBest(levelId: string, storage?: Storage | null): number {
+  return levelBest(readProgress(storage), levelId);
+}
+
+/** Saves a finished level score when it beats the saved best. Returns the new best. */
+export function writeLevelBest(
+  levelId: string,
+  score: number,
+  storage?: Storage | null,
+): number {
+  const safe = Math.max(0, Math.floor(Number.isFinite(score) ? score : 0));
+  const progress = readProgress(storage);
+  const previous = levelBest(progress, levelId);
+  if (safe > previous) {
+    progress.best[levelId] = safe;
+    writeProgress(progress, storage);
+    return safe;
+  }
+  return previous;
+}
