@@ -308,7 +308,7 @@ export function drawWobblet(
   ctx.restore();
 }
 
-function drawNib(
+export function drawNib(
   ctx: CanvasRenderingContext2D,
   player: PlayerState,
   time: number,
@@ -881,7 +881,7 @@ function drawWall(ctx: CanvasRenderingContext2D, wall: Wall): void {
   ctx.restore();
 }
 
-function drawWhirlvine(ctx: CanvasRenderingContext2D, trap: WhirlvineTrap, pose: WhirlvinePose, time: number): void {
+export function drawWhirlvine(ctx: CanvasRenderingContext2D, trap: WhirlvineTrap, pose: WhirlvinePose, time: number): void {
   const active = pose.phase === 'spinning';
   const windup = pose.phase === 'windup';
   const reach = trap.reach;
@@ -1027,7 +1027,7 @@ function drawWhirlvine(ctx: CanvasRenderingContext2D, trap: WhirlvineTrap, pose:
   ctx.restore();
 }
 
-function drawGeyser(ctx: CanvasRenderingContext2D, trap: GeyserTrap, pose: GeyserPose, time: number): void {
+export function drawGeyser(ctx: CanvasRenderingContext2D, trap: GeyserTrap, pose: GeyserPose, time: number): void {
   const { x, y, radius } = trap;
 
   ctx.save();
@@ -1257,7 +1257,7 @@ function drawJaw(
   }
 }
 
-function drawChompGate(
+export function drawChompGate(
   ctx: CanvasRenderingContext2D,
   trap: ChompGateTrap,
   pose: ChompGatePose,

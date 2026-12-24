@@ -66,7 +66,7 @@ Sources: <https://developers.poki.com/guide/requirements-quality>, <https://deve
 | In-game privacy policy only if the game links externally | Not needed yet | The game has no external links and collects no data. If analytics or external links are added, add a hosted privacy policy URL and in-game panel first. |
 | Streamlined entry | Met | Title card with short steps, one tap or click to start, retry from the result card. |
 | Visual, light onboarding | Met | Three visual numbered steps with short text. |
-| Game thumbnails: static and animated | Not done, needs account | No portal thumbnails made yet. Specs and shot list in [05-screenshots.md](05-screenshots.md). Poki asks for a static square of at least 628x628 px and an animated thumbnail before global release. |
+| Game thumbnails: static and animated | Static ready, animated not done | Static 628x628 square (`store/thumbnails/poki-thumbnail-628x628.png`, no text, full-bleed) and 16:9 key art (`store/thumbnails/key-art-1920x1080.jpg`) are ready, plus 10 screenshots and a 512x512 icon. The animated thumbnail for global release is not made yet. See [05-screenshots.md](05-screenshots.md). |
 | Poki SDK: init, load finished, gameplay start and stop | Not done, needs account | Not integrated. Steps in [06-ad-integration.md](06-ad-integration.md). |
 | Ads only through Poki SDK: commercialBreak and/or rewardedBreak, mute audio during ads | Not done, needs account | No ad code yet. |
 | No internal ad timers, no messages about ad blockers | Met | No ad code. |
@@ -78,7 +78,7 @@ Sources: <https://developers.poki.com/guide/requirements-quality>, <https://deve
 ## Gaps that apply to both portals
 
 1. No portal SDK yet, so no ads, no portal analytics and no cloud best score.
-2. No portal thumbnails or store art yet.
+2. Static portal art is ready in `store/` (screenshots, key art, Poki square, icon); the animated Poki thumbnail is still to make.
 3. Not tested on a real phone, tablet, Safari or Firefox. All browser checks used headless Chromium.
 4. Landscape only. Portrait shows a rotate prompt.
 5. Best score is local only, and the game does not warn when storage is blocked.

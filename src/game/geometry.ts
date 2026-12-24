@@ -39,6 +39,21 @@ export function circleHitsRect(px: number, py: number, radius: number, rect: Rec
   return dx * dx + dy * dy <= radius * radius;
 }
 
+/**
+ * True only when the circle overlaps the rect by more than a hair.
+ * Movement uses this so a body resting exactly against a wall can still slide
+ * along it: at exact contact (distance === radius) it is not resolved as a hit
+ * on the other axis, which would snap the body to the far side of the wall.
+ */
+function circleOverlapsRect(px: number, py: number, radius: number, rect: Rect): boolean {
+  const nearestX = clamp(px, rect.x, rect.x + rect.w);
+  const nearestY = clamp(py, rect.y, rect.y + rect.h);
+  const dx = px - nearestX;
+  const dy = py - nearestY;
+  const limit = Math.max(0, radius - 0.01);
+  return dx * dx + dy * dy < limit * limit;
+}
+
 export function closestPointOnSegment(
   px: number,
   py: number,
@@ -92,7 +107,7 @@ function moveCircleStep(
   if (dx !== 0) {
     point.x += dx;
     for (const wall of walls) {
-      if (!circleHitsRect(point.x, point.y, radius, wall)) {
+      if (!circleOverlapsRect(point.x, point.y, radius, wall)) {
         continue;
       }
       if (dx > 0) {
@@ -107,7 +122,7 @@ function moveCircleStep(
   if (dy !== 0) {
     point.y += dy;
     for (const wall of walls) {
-      if (!circleHitsRect(point.x, point.y, radius, wall)) {
+      if (!circleOverlapsRect(point.x, point.y, radius, wall)) {
         continue;
       }
       if (dy > 0) {

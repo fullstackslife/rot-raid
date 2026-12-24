@@ -201,6 +201,30 @@ describe('movement geometry', () => {
     expect(pointC.y).toBe(110);
   });
 
+  it('slides along a wall the body is resting against instead of snapping to its far side', () => {
+    const wallBounds: Bounds = { minX: 18, maxX: 1262, minY: 18, maxY: 702 };
+    const crate = { x: 334, y: 558, w: 76, h: 76 };
+
+    // Resting exactly on the left face of the crate, then moving down and right.
+    const sliding = { x: crate.x - 10, y: 600 };
+    moveCircleWithWalls(sliding, 2, 8, 10, [crate], wallBounds);
+    expect(sliding.x).toBeCloseTo(crate.x - 10, 6);
+    expect(sliding.y).toBeGreaterThan(600);
+    expect(sliding.y).toBeLessThan(620);
+
+    // Resting on the bottom outer wall, then sliding right along it.
+    const bottomWall = { x: 20, y: 682, w: 1240, h: 22 };
+    const floorSlide = { x: 236, y: 664 };
+    moveCircleWithWalls(floorSlide, 60, 0, 18, [bottomWall], wallBounds);
+    expect(floorSlide.x).toBeCloseTo(296, 6);
+    expect(floorSlide.y).toBe(664);
+
+    // Moving straight into a wall still stops at its face.
+    const pushing = { x: crate.x - 18, y: 600 };
+    moveCircleWithWalls(pushing, 40, 0, 18, [crate], wallBounds);
+    expect(pushing.x).toBeCloseTo(crate.x - 18, 6);
+  });
+
   it('clamps movement to arena bounds', () => {
     const point = { x: 50, y: 50 };
     moveCircleWithWalls(point, -500, -500, 18, [], bounds);

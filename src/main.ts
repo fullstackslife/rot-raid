@@ -344,8 +344,8 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   const code = event.code;
-  const target = event.target as HTMLElement | null;
-  const onButton = Boolean(target?.closest('button'));
+  const target = event.target;
+  const onButton = target instanceof Element && Boolean(target.closest('button'));
 
   // Stop arrow keys and Space from scrolling a portal page around the game.
   if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight') {
