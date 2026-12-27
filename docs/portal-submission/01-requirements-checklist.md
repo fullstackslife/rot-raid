@@ -1,6 +1,6 @@
 # Requirements checklist
 
-Checked on 2026-12-24 against the public docs. "Met" means the build does it. "Account" means only Brian can do it on the portal. "Not done" means code or content still has to be made.
+Checked on 2026-12-24 against the public docs and updated on 2026-12-27 after the portal packages were built. "Met" means the build does it. "Account" means only Brian can do it on the portal. "Built" means the portal package includes it and it still needs a portal dashboard or device check.
 
 ## CrazyGames
 
@@ -37,10 +37,10 @@ Sources: <https://docs.crazygames.com/> and <https://docs.crazygames.com/require
 | Onboarding is skippable and start is one click | Met | Title card shows 3 short steps and one RAID button; Enter or tap starts at once. |
 | Original name, art and characters | Met | Original cast and content. Nine sounds come from the ElevenLabs library through the sound kit; see README. |
 | PEGI 12, suitable for age 13+ | Likely met, confirm in form | Cartoon slapstick: a snack is stolen and traps bonk Nib. No blood, no gore, no scary themes. Age rating is picked in the portal form. |
-| No cross-promotion or external ads | Met | No ad code at all yet. |
-| CrazyGames SDK (optional in Basic Launch, required in Full Launch) | Not done, needs account | Not integrated. Steps in [06-ad-integration.md](06-ad-integration.md). |
-| Ads through the CrazyGames SDK only (Full Launch) | Not done, needs account | No ad code. No ad buttons that do nothing. |
-| User consent or privacy notice if extra personal data is collected | Met | No accounts, no tracking, no cookies. Controls page states: no accounts, no tracking, best score stays on the device. |
+| No cross-promotion or external ads | Met | The portal build uses only the CrazyGames SDK for ads. |
+| CrazyGames SDK (optional in Basic Launch, required in Full Launch) | Built in `dist-crazygames/` | SDK v3 script, init, environment check, gameplay start and stop events. Needs the CrazyGames preview tool check. See [07-portal-packages.md](07-portal-packages.md). |
+| Ads through the CrazyGames SDK only (Full Launch) | Built in `dist-crazygames/` | Midgame ad on retry from a result card. Rewarded hook exists but no reward button is shown. No other ad code. |
+| User consent or privacy notice if extra personal data is collected | Check with portal | Game progress stays on the device; the portal SDK may collect data. Confirm portal consent and privacy requirements before submission. |
 | Sitelock | Not done, optional | Optional. Not needed for first submission. |
 | Public developer account, game page, upload, QA | Account | Only Brian can create the account, accept terms and submit. |
 
@@ -55,21 +55,21 @@ Sources: <https://developers.poki.com/guide/requirements-quality>, <https://deve
 | Mobile full screen in portrait or landscape, or both | Landscape only | Landscape plays full screen. Portrait phones see a rotate prompt, not a playable layout. Poki allows landscape-only games, but strongly advises portrait support for reach and Gamebar ads. |
 | With a keyboard, Esc or Space pauses and resumes | Met | Esc and P pause and resume. Space starts or resumes when no button is focused. |
 | Incognito support, localStorage wrapped in try/catch | Met | All localStorage reads and writes are wrapped in `src/game/storage.ts`. The game plays when storage is blocked. |
-| No external requests | Met | All assets are local. Tracked in the browser test: zero external requests. |
-| No branding or external ads | Met | No logos, no links, no ad networks. |
-| No ad block prevention | Met | No ad code and no ad block messages. |
+| No external requests except portal SDK | Met | Game assets are local; the Poki build loads the Poki SDK. |
+| No branding or external ads | Met | No external logos, links or ad networks. Ads use the Poki SDK. |
+| No ad block prevention | Met | No ad block messages; play continues if the SDK fails. |
 | Small build, load under 10 seconds | Met on local loopback | About 0.25 MB total, so it loads fast on most connections. Real network time is not measured. |
 | Clean build, no dev tools or debug code | Met | Debug API exists only in Vite dev mode. `scripts/check-dist.mjs` fails the build if `__rotRaid`, source maps, Vite client code or external URLs appear. |
-| Save system or tell players when progress is not saved | Partly met | Best score and mute are saved in localStorage. If storage is blocked, the game still plays but does not tell the player that the best score will not be kept. |
+| Save system or tell players when progress is not saved | Met | Best score, level progress and mute are saved in localStorage. If storage is blocked, the title card warns that scores and progress will not persist; level unlocks remain available for the session. |
 | Prevent the game from scrolling the portal page | Met, Chromium checked | Wheel, arrow keys and Space are blocked in game; `body` is fixed. Tested inside a scrollable 800x450 iframe: parent page did not scroll. |
 | Mobile controls forced on tablets | Met | Controls depend on a coarse primary pointer, so tablets get the touch stick and touch controls list. |
-| In-game privacy policy only if the game links externally | Not needed yet | The game has no external links and collects no data. If analytics or external links are added, add a hosted privacy policy URL and in-game panel first. |
+| In-game privacy policy | Check with portal | The game has no external links, but the portal SDK may collect data. Confirm the current privacy requirements before submission. |
 | Streamlined entry | Met | Title card with short steps, one tap or click to start, retry from the result card. |
 | Visual, light onboarding | Met | Three visual numbered steps with short text. |
 | Game thumbnails: static and animated | Met | Static 628x628 square (`store/thumbnails/poki-thumbnail-628x628.png`, no text, full-bleed), 16:9 key art (`store/thumbnails/key-art-1920x1080.jpg`) and the animated thumbnail (`store/thumbnails/poki-animated-thumbnail-1080x1080.mp4`: 1080x1080, 50 fps, 4.8 s, muted MP4, 574 kB, two 2.4 s seamless loops) are ready, plus 10 screenshots, a 512x512 icon, two 16:9 preview videos, the CrazyGames 2:3 portrait preview and the CrazyGames 2:3 and 1:1 covers. See [05-screenshots.md](05-screenshots.md). |
-| Poki SDK: init, load finished, gameplay start and stop | Not done, needs account | Not integrated. Steps in [06-ad-integration.md](06-ad-integration.md). |
-| Ads only through Poki SDK: commercialBreak and/or rewardedBreak, mute audio during ads | Not done, needs account | No ad code yet. |
-| No internal ad timers, no messages about ad blockers | Met | No ad code. |
+| Poki SDK: init, load finished, gameplay start and stop | Built in `dist-poki/` | SDK script, init, gameLoadingFinished once, gameplay start and stop events. Needs the Poki Inspector check. |
+| Ads only through Poki SDK: commercialBreak and/or rewardedBreak, mute audio during ads | Built in `dist-poki/` | commercialBreak before retry and before pause resume. rewardedBreak hook exists but no reward button is shown. Audio mutes and input blocks while the break runs. Poki pill clear of the HUD buttons in the Poki build. |
+| No internal ad timers, no messages about ad blockers | Met | The portal SDK controls ad availability. |
 | Family-friendly content for all ages | Likely met, confirm in form | Cartoon heist with no blood, no real-world crime detail, no chat, no scary themes. Animated snack characters get bonked by traps. |
 | Originality, not a clone, no reused IP | Met | Original name, cast and art. Sounds are licensed ElevenLabs library effects, declared in the README. |
 | Localization | English only | Recommended, not required. Text is short and visual. |
@@ -77,9 +77,9 @@ Sources: <https://developers.poki.com/guide/requirements-quality>, <https://deve
 
 ## Gaps that apply to both portals
 
-1. No portal SDK yet, so no ads, no portal analytics and no cloud best score.
+1. Portal SDKs and midgame ads are built per portal. Rewarded ad UI is not shown because the reward is not chosen yet. Cloud best score is not added.
 2. Portal art is ready in `store/` (screenshots, key art, CrazyGames 2:3 and 1:1 covers, Poki static and animated thumbnails, icon, two 16:9 preview videos and the CrazyGames 2:3 portrait preview). CrazyGames says preview videos should be silent; the traps-and-sound preview carries real game sound and can be uploaded muted if the form rejects audio (the basic-loop and portrait previews are silent). The build has no Daily Challenge mode, so the second preview covers the traps and the sound instead.
-3. Not tested on a real phone, tablet, Safari or Firefox. All browser checks used headless Chromium.
+3. Not tested on a real phone, tablet, Safari or Firefox. All browser checks used headless Chromium. The portal SDK preview tools and real device checks are left for Brian.
 4. Landscape only. Portrait shows a rotate prompt.
-5. Best score is local only, and the game does not warn when storage is blocked.
+5. Best score is local only. The title card warns when saving is blocked. Cloud best score through the CrazyGames `data` module is not added.
 6. Real network load time is not measured; only local loopback.

@@ -15,7 +15,8 @@ Checked on 2026-12-24 against the public developer docs. Portal rules change, so
 | [03-controls.md](03-controls.md) | Full controls list for desktop and touch |
 | [04-features-tags-genre.md](04-features-tags-genre.md) | Feature bullets, tags, genre and content notes |
 | [05-screenshots.md](05-screenshots.md) | Final store art list: each screenshot, thumbnail, icon and preview video in `store/`, with size, bytes, duration, audio and what it shows |
-| [06-ad-integration.md](06-ad-integration.md) | Ad SDK next steps for each portal |
+| [06-ad-integration.md](06-ad-integration.md) | Ad SDK rules and what the adapter does for each portal |
+| [07-portal-packages.md](07-portal-packages.md) | Portal build commands, package contents, metadata and art checklist per portal |
 
 ## Source pages
 
@@ -42,6 +43,11 @@ Poki:
 - Game thumbnail: <https://developers.poki.com/guide/game-thumbnail>
 - Content and player safety: <https://developers.poki.com/guide/content-player-safety>
 - Poki Inspector: <https://developers.poki.com/guide/inspector> (local test tool: <https://inspector.poki.dev/>)
+
+## Portal package files
+
+- `portal/crazygames/submission-metadata.json` and `portal/poki/submission-metadata.json`: the dashboard fields and art file list for each portal.
+- Build the upload folders with `npm run build:crazygames` (`dist-crazygames/`) and `npm run build:poki` (`dist-poki/`). Neither folder is committed. See [07-portal-packages.md](07-portal-packages.md).
 
 ## Build facts (production build)
 

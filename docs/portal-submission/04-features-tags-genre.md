@@ -12,9 +12,9 @@
 - **In-game controls page:** shows the right controls for your device, the goal and the privacy line.
 - **Clear sounds and mute:** nine short sound effects, preloaded so the first play does not stutter. Mute button and M key, setting saved.
 - **Pause and rotate prompts:** pause card freezes the run; portrait phones get a rotate prompt.
-- **Tiny, offline-ready build:** about 250 kB in total. A service worker caches the page and sounds after the first visit, so it reloads offline.
+- **Tiny build:** about 250 kB in total. The web build caches the page and sounds for offline use; portal builds load their portal SDK.
 - **Original cast and art:** Nib, Wobblet, Granny Gristle and the three traps are original to Rot Raid. No third-party characters.
-- **No accounts, no tracking, no external requests:** best score and mute are the only saved values.
+- **Local progress:** best score, level progress and mute are saved on the device.
 
 ## Genre
 

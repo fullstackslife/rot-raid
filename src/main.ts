@@ -12,8 +12,10 @@ import {
 import { RotRaidGame, type GameSnapshot } from './game/engine';
 import { InputController } from './game/input';
 import { GRISTLES_GRUB_VAULT, PACK_LEVELS } from './game/levels';
+import { platform, type AdReason } from './game/platform';
 import { formatScore } from './game/scoring';
 import {
+  canSave,
   clearedCount,
   isLevelUnlocked,
   levelBest,
@@ -55,7 +57,7 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function titleMarkup(best: number): string {
+function titleMarkup(best: number, saving: boolean): string {
   const cleared = clearedCount(PACK_LEVELS, readProgress());
   return `
     <section class="overlay-card title-card" aria-labelledby="game-title">
@@ -87,6 +89,7 @@ function titleMarkup(best: number): string {
         <div class="meta-stack">
           <span class="best-pill">BEST <strong>${formatScore(best)}</strong></span>
           <span class="key-hint">or press Enter</span>
+          ${saving ? '' : '<span class="key-hint">Saving is off in this browser. Scores and level progress will not be kept.</span>'}
         </div>
         <button class="btn-secondary btn-levels" type="button" data-action="levels">
           LEVELS <span class="btn-count">${cleared}/${PACK_LEVELS.length}</span>
@@ -108,7 +111,7 @@ function levelsMarkup(): string {
     return `
       <button class="level-btn is-${state}" type="button" data-action="level" data-level="${index}" ${unlocked ? '' : 'disabled'}>
         <span class="level-num">${index + 1}</span>
-        <span class="level-line"><strong class="level-name">${escapeHtml(level.name)}</strong> <span class="level-sep">—</span> <span class="level-idea">${escapeHtml(level.idea)}</span></span>
+        <span class="level-line"><strong class="level-name">${escapeHtml(level.name)}</strong> <span class="level-sep">-</span> <span class="level-idea">${escapeHtml(level.idea)}</span></span>
         <span class="level-state">${badge}</span>
       </button>`;
   }).join('');
@@ -171,7 +174,7 @@ function controlsMarkup(): string {
         </div>
       </div>
       <p class="controls-goal"><strong>Goal:</strong> ${escapeHtml(GAME_GOAL)}</p>
-      <p class="controls-privacy">${escapeHtml(GAME_PRIVACY_LINE)} Turn your phone sideways to play.</p>
+      <p class="controls-privacy">${escapeHtml(platform.name === 'none' ? GAME_PRIVACY_LINE : 'Your best score stays on this device. The portal may collect data.')} Turn your phone sideways to play.</p>
       <div class="cta-row centered">
         <button class="btn-secondary" type="button" data-action="back">BACK</button>
         <span class="key-hint">or press Esc</span>
@@ -304,7 +307,7 @@ function renderOverlay(phase: GamePhase, result: RunResult | null): void {
 
   let markup = '';
   if (phase === 'title') {
-    markup = titleMarkup(readBest());
+    markup = titleMarkup(readBest(), canSave());
   } else if (phase === 'paused') {
     markup = pauseMarkup();
   } else if (phase === 'won' && result) {
@@ -384,6 +387,9 @@ function nextLevel(): void {
 function handlePhaseChange(phase: GamePhase, result: RunResult | null): void {
   if (phase === 'playing') {
     subScreen = null;
+    platform.gameplayStart();
+  } else if (phase === 'paused' || phase === 'won' || phase === 'lost') {
+    platform.gameplayStop();
   }
   app.dataset.phase = phase;
   renderOverlay(phase, result);
@@ -397,6 +403,78 @@ game = new RotRaidGame(canvas, input, sound, {
 });
 
 // ---------------------------------------------------------------------------
+// Portal ads: mute, block input, and continue into play when the break ends
+// ---------------------------------------------------------------------------
+
+let adActive = false;
+
+async function runCommercialBreak(reason: AdReason): Promise<void> {
+  if (adActive) {
+    return;
+  }
+  adActive = true;
+  try {
+    await platform.commercialBreak(reason, (inAd) => {
+      sound.setAdMuted(inAd);
+    });
+  } finally {
+    sound.setAdMuted(false);
+    adActive = false;
+  }
+}
+
+/** Start a raid or level. A start from the result card is a natural break for a midroll ad. */
+function startAfterBreak(start: () => void): void {
+  const fromResult = game.phase === 'won' || game.phase === 'lost';
+  if (!fromResult) {
+    start();
+    return;
+  }
+  void (async () => {
+    await runCommercialBreak('retry');
+    input.clear();
+    start();
+    if (document.hidden) {
+      game.pause();
+    }
+  })();
+}
+
+function beginClassic(): void {
+  startAfterBreak(startClassic);
+}
+
+function beginPack(index: number): void {
+  if (!isLevelUnlocked(PACK_LEVELS, readProgress(), index)) {
+    return;
+  }
+  startAfterBreak(() => startPack(index));
+}
+
+function beginCurrent(): void {
+  startAfterBreak(startCurrent);
+}
+
+function beginNext(): void {
+  startAfterBreak(nextLevel);
+}
+
+function requestResume(): void {
+  if (game.phase !== 'paused') {
+    return;
+  }
+  sound.unlock();
+  void (async () => {
+    await runCommercialBreak('resume');
+    input.clear();
+    if (game.phase === 'paused' && !document.hidden) {
+      sound.ui();
+      game.resume();
+    }
+  })();
+}
+
+// ---------------------------------------------------------------------------
 // Sound and pause controls
 // ---------------------------------------------------------------------------
 
@@ -408,6 +486,9 @@ function syncMuteButton(): void {
 }
 
 function toggleMute(): void {
+  if (adActive) {
+    return;
+  }
   sound.unlock();
   const next = !sound.muted;
   sound.setMuted(next);
@@ -418,20 +499,27 @@ function toggleMute(): void {
   syncMuteButton();
 }
 
-muteBtn.addEventListener('click', toggleMute);
+muteBtn.addEventListener('click', () => {
+  if (adActive) {
+    return;
+  }
+  toggleMute();
+});
 pauseBtn.addEventListener('click', () => {
+  if (adActive) {
+    return;
+  }
   sound.unlock();
   if (game.phase === 'playing') {
     game.pause();
   } else if (game.phase === 'paused') {
-    sound.ui();
-    game.resume();
+    requestResume();
   }
 });
 
 overlay.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('button[data-action]');
-  if (!button) {
+  if (!button || adActive) {
     return;
   }
   sound.unlock();
@@ -448,20 +536,19 @@ overlay.addEventListener('click', (event) => {
   } else if (action === 'level') {
     const index = Number(button.dataset.level);
     if (Number.isInteger(index)) {
-      startPack(index);
+      beginPack(index);
     }
   } else if (action === 'next') {
-    nextLevel();
+    beginNext();
   } else if (action === 'start') {
     // startRun plays the confirm sound itself.
     if (game.phase === 'title') {
-      startClassic();
+      beginClassic();
     } else {
-      startCurrent();
+      beginCurrent();
     }
   } else if (action === 'resume') {
-    sound.ui();
-    game.resume();
+    requestResume();
   }
 });
 
@@ -478,6 +565,11 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
   } else if (code === 'Space' && !onButton) {
     event.preventDefault();
+  }
+
+  // Keys do nothing while a portal ad is open.
+  if (adActive) {
+    return;
   }
 
   if (code === 'KeyM') {
@@ -512,9 +604,7 @@ window.addEventListener('keydown', (event) => {
       game.pause();
     } else if (game.phase === 'paused') {
       event.preventDefault();
-      sound.unlock();
-      sound.ui();
-      game.resume();
+      requestResume();
     }
     return;
   }
@@ -524,22 +614,20 @@ window.addEventListener('keydown', (event) => {
       event.preventDefault();
       sound.unlock();
       if (game.phase === 'title') {
-        startClassic();
+        beginClassic();
       } else {
-        startCurrent();
+        beginCurrent();
       }
     } else if (game.phase === 'paused') {
       event.preventDefault();
-      sound.unlock();
-      sound.ui();
-      game.resume();
+      requestResume();
     }
     return;
   }
 
   if (code === 'KeyR' && (game.phase === 'won' || game.phase === 'lost')) {
     sound.unlock();
-    startCurrent();
+    beginCurrent();
   }
 });
 
@@ -594,8 +682,9 @@ window.addEventListener(
   { passive: false },
 );
 
-// Offline cache: plain service worker, registered only in the production build.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// Offline cache: plain service worker, registered only in the production web build.
+// Portal builds run on the portal page, so they never register a service worker.
+if (import.meta.env.PROD && platform.name === 'none' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(new URL('sw.js', document.baseURI).href).catch(() => {
       // Offline cache is optional. The game runs without it.
@@ -603,10 +692,34 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   });
 }
 
+if (platform.name !== 'none') {
+  document.body.classList.add(`platform-${platform.name}`);
+}
+
 syncMuteButton();
 updateLayout();
 app.dataset.phase = 'title';
 renderOverlay('title', null);
+
+// Portal SDK init. Loading is reported once after init and page load, then queued events flush.
+let loadingReported = false;
+function reportLoadingFinished(): void {
+  if (loadingReported) {
+    return;
+  }
+  loadingReported = true;
+  platform.loadingFinished();
+}
+void platform.init().finally(() => {
+  const schedule = (): void => {
+    window.setTimeout(reportLoadingFinished, 250);
+  };
+  if (document.readyState === 'complete') {
+    schedule();
+  } else {
+    window.addEventListener('load', schedule, { once: true });
+  }
+});
 
 // Development-only hooks for automated browser tests. Removed from production.
 if (import.meta.env.DEV) {
