@@ -89,7 +89,7 @@ function titleMarkup(best: number, saving: boolean): string {
         <div class="meta-stack">
           <span class="best-pill">BEST <strong>${formatScore(best)}</strong></span>
           <span class="key-hint">or press Enter</span>
-          ${saving ? '' : '<span class="key-hint">Saving is off in this browser. Your best score will not be kept.</span>'}
+          ${saving ? '' : '<span class="key-hint">Saving is off in this browser. Scores and level progress will not be kept.</span>'}
         </div>
         <button class="btn-secondary btn-levels" type="button" data-action="levels">
           LEVELS <span class="btn-count">${cleared}/${PACK_LEVELS.length}</span>
@@ -174,7 +174,7 @@ function controlsMarkup(): string {
         </div>
       </div>
       <p class="controls-goal"><strong>Goal:</strong> ${escapeHtml(GAME_GOAL)}</p>
-      <p class="controls-privacy">${escapeHtml(GAME_PRIVACY_LINE)} Turn your phone sideways to play.</p>
+      <p class="controls-privacy">${escapeHtml(platform.name === 'none' ? GAME_PRIVACY_LINE : 'Your best score stays on this device. The portal may collect data.')} Turn your phone sideways to play.</p>
       <div class="cta-row centered">
         <button class="btn-secondary" type="button" data-action="back">BACK</button>
         <span class="key-hint">or press Esc</span>
@@ -432,7 +432,11 @@ function startAfterBreak(start: () => void): void {
   }
   void (async () => {
     await runCommercialBreak('retry');
+    input.clear();
     start();
+    if (document.hidden) {
+      game.pause();
+    }
   })();
 }
 
@@ -462,7 +466,8 @@ function requestResume(): void {
   sound.unlock();
   void (async () => {
     await runCommercialBreak('resume');
-    if (game.phase === 'paused') {
+    input.clear();
+    if (game.phase === 'paused' && !document.hidden) {
       sound.ui();
       game.resume();
     }

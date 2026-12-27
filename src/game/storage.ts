@@ -81,6 +81,8 @@ export interface LevelProgress {
   best: Record<string, number>;
 }
 
+let sessionProgress: LevelProgress = { best: {} };
+
 export function emptyProgress(): LevelProgress {
   return { best: {} };
 }
@@ -140,20 +142,30 @@ export function clearedCount(
 }
 
 export function readProgress(storage?: Storage | null): LevelProgress {
+  let saved = emptyProgress();
   try {
     const store = storage === undefined ? getLocalStorage() : storage;
-    return parseProgress(store?.getItem(STORAGE_KEYS.levels));
+    saved = parseProgress(store?.getItem(STORAGE_KEYS.levels));
   } catch {
-    return emptyProgress();
+    // Use this session's progress when browser storage is unavailable.
   }
+  if (storage === undefined && typeof window !== 'undefined') {
+    for (const [id, best] of Object.entries(sessionProgress.best)) {
+      saved.best[id] = Math.max(saved.best[id] ?? 0, best);
+    }
+  }
+  return saved;
 }
 
 export function writeProgress(progress: LevelProgress, storage?: Storage | null): void {
+  if (storage === undefined && typeof window !== 'undefined') {
+    sessionProgress = parseProgress(JSON.stringify(progress));
+  }
   try {
     const store = storage === undefined ? getLocalStorage() : storage;
     store?.setItem(STORAGE_KEYS.levels, JSON.stringify(progress));
   } catch {
-    // Progress is optional. The level pack still works when saving is blocked.
+    // Progress remains available for this session when saving is blocked.
   }
 }
 

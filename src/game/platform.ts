@@ -65,12 +65,14 @@ abstract class BasePlatform implements Platform {
   private gameplayActive = false;
   private lastSent: boolean | null = null;
   private loadingSent = false;
+  private loadingDelivered = false;
 
   abstract init(): Promise<void>;
   protected abstract sendGameplay(active: boolean): void;
 
   protected markReady(): void {
     this.ready = true;
+    this.syncLoading();
     this.syncGameplay();
   }
 
@@ -79,11 +81,18 @@ abstract class BasePlatform implements Platform {
       return;
     }
     this.loadingSent = true;
-    this.sendLoadingFinished();
+    this.syncLoading();
     this.syncGameplay();
   }
 
   protected abstract sendLoadingFinished(): void;
+
+  private syncLoading(): void {
+    if (this.ready && this.loadingSent && !this.loadingDelivered) {
+      this.loadingDelivered = true;
+      this.sendLoadingFinished();
+    }
+  }
 
   gameplayStart(): void {
     this.gameplayActive = true;
@@ -201,7 +210,9 @@ class CrazyGamesPlatform extends BasePlatform {
       try {
         ad.requestAd(type, {
           adStarted: () => {
-            onAdState?.(true);
+            if (!settled) {
+              onAdState?.(true);
+            }
           },
           adFinished: () => {
             finish('finished');
@@ -317,7 +328,7 @@ class PokiPlatform extends BasePlatform {
   }
 }
 
-function createPlatform(name: PlatformName): Platform {
+export function createPlatform(name: PlatformName): Platform {
   if (name === 'crazygames') {
     return new CrazyGamesPlatform();
   }
