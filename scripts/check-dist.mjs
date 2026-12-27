@@ -138,7 +138,7 @@ for (const rel of relativeFiles) {
       if (url.startsWith('http://www.w3.org/') || url.startsWith('https://www.w3.org/')) {
         continue;
       }
-      if (platform.sdk && url.startsWith(platform.sdk)) {
+      if (platform.sdk && url === platform.sdk) {
         continue;
       }
       fail(`${rel}: contains external URL ${url}`);

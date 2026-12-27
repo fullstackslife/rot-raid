@@ -39,7 +39,7 @@ Notes:
 - Players with ad blockers keep playing. There is no ad block message and no popup.
 - Rewarded ads are a hook in the adapter only. No reward button is shown in the game, because the reward is not chosen yet. See `PORTAL-READY.md`.
 - Poki build only: the pause and mute HUD buttons move left by 78 px at the top right to stay clear of the Poki pill (`body.platform-poki .hud-actions` in `src/styles.css`). Check this on a real phone.
-- Save and load: best score, level pack progress and mute stay in localStorage behind try/catch. When storage is blocked, the title card shows: "Saving is off in this browser. Your best score will not be kept."
+- Save and load: best score, level pack progress and mute stay in localStorage behind try/catch. When storage is blocked, the title card warns that scores and progress will not persist, and level unlocks remain available for the session.
 
 ## CrazyGames package (`dist-crazygames/`)
 
@@ -128,7 +128,8 @@ CrazyGames:
 3. Choose the age rating and fill the form from the metadata table above.
 4. Upload the contents of `dist-crazygames/` and the art from `store/`.
 5. Submit for QA and answer QA feedback.
-6. Decide if rewarded ads fit the game later. Pick the reward before any reward button is added.
+6. Confirm the portal's privacy and consent requirements. Complete any account, signature, tax or payout details privately.
+7. Decide if rewarded ads fit the game later. Pick the reward before any reward button is added.
 
 Poki:
 
@@ -137,7 +138,8 @@ Poki:
 3. Upload the contents of `dist-poki/` and the art from `store/`.
 4. Run the Poki Inspector check and pass content moderation.
 5. Request the first playtest.
-6. Decide if rewarded ads fit the game later. Pick the reward before any reward button is added.
+6. Confirm the portal's privacy and consent requirements. Complete any account, signature, tax or payout details privately.
+7. Decide if rewarded ads fit the game later. Pick the reward before any reward button is added.
 
 ## Known gaps left open
 
