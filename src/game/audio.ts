@@ -59,6 +59,8 @@ function decodeAudio(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuf
 
 export class Sound {
   muted: boolean;
+  /** Temporary mute while a portal ad is open. Separate from the saved mute setting. */
+  private adMuted = false;
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private readonly buffers = new Map<SoundName, AudioBuffer>();
@@ -95,7 +97,7 @@ export class Sound {
         }
         this.ctx = new AudioCtor();
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.muted ? 0 : MASTER_VOLUME;
+        this.master.gain.value = this.isSilent() ? 0 : MASTER_VOLUME;
         this.master.connect(this.ctx.destination);
       } catch {
         this.ctx = null;
@@ -112,8 +114,22 @@ export class Sound {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    this.applyGain();
+  }
+
+  /** Mute game audio while an ad runs, then restore the player's own mute setting. */
+  setAdMuted(adMuted: boolean): void {
+    this.adMuted = adMuted;
+    this.applyGain();
+  }
+
+  private isSilent(): boolean {
+    return this.muted || this.adMuted;
+  }
+
+  private applyGain(): void {
     if (this.ctx && this.master) {
-      this.master.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, this.ctx.currentTime, 0.015);
+      this.master.gain.setTargetAtTime(this.isSilent() ? 0 : MASTER_VOLUME, this.ctx.currentTime, 0.015);
     }
   }
 
@@ -250,7 +266,7 @@ export class Sound {
   }
 
   private play(name: SoundName, delay = 0, gainScale = 1): void {
-    if (this.muted) {
+    if (this.isSilent()) {
       return;
     }
     const ctx = this.ctx;
