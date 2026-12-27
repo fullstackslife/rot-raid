@@ -12,6 +12,22 @@ function getLocalStorage(): Storage | null {
   }
 }
 
+/** True when the browser lets the game save progress on this device. */
+export function canSave(): boolean {
+  try {
+    const store = getLocalStorage();
+    if (!store) {
+      return false;
+    }
+    const testKey = 'rot-raid:test:v1';
+    store.setItem(testKey, '1');
+    store.removeItem(testKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function parseBest(raw: string | null | undefined): number {
   if (!raw) {
     return 0;

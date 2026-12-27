@@ -1,0 +1,43 @@
+{
+  "portal": "poki",
+  "buildCommand": "npm run build:poki",
+  "buildFolder": "dist-poki",
+  "sdk": "https://game-cdn.poki.com/scripts/v2/poki-sdk.js",
+  "name": "Rot Raid",
+  "tagline": "Grab Wobblet. Dodge three traps. Escape.",
+  "shortDescription": "A 60-second heist: grab Wobblet from Gristle's Grub Vault, dodge three traps and escape. Then take on 10 tool-puzzle levels that unlock in order.",
+  "longDescription": "Rot Raid is a fast top-down heist you can finish in one minute. Play as Nib, steal Wobblet from Gristle's Grub Vault, dodge three traps and run for the EXIT. The title card also opens a 10-level tool-puzzle pack with ordered unlocks.",
+  "genre": ["Arcade", "Action-arcade", "Time attack"],
+  "players": "single player",
+  "controls": "WASD or arrow keys, mouse, touch stick. P or Esc pause, M mute.",
+  "language": "English",
+  "orientation": "landscape",
+  "suggestedAgeRating": "All ages. Confirm in the portal form. Cartoon slapstick, no blood.",
+  "tags": ["Arcade", "Casual", "Heist", "Trap", "Time Attack", "High Score", "Top-Down", "2D", "Cute", "Short Session", "Skill", "Touch", "No Blood", "Single Player", "Puzzle"],
+  "art": {
+    "thumbnailStatic": "store/thumbnails/poki-thumbnail-628x628.png",
+    "thumbnailAnimated": "store/thumbnails/poki-animated-thumbnail-1080x1080.mp4",
+    "keyArt16x9": "store/thumbnails/key-art-1920x1080.jpg",
+    "icon": "store/icons/app-icon-512.png",
+    "screenshots": [
+      "store/screenshots/01-title.png",
+      "store/screenshots/02-base-wobblet-nook.png",
+      "store/screenshots/03-geyser-warning.png",
+      "store/screenshots/04-steal-wobblet.png",
+      "store/screenshots/05-exit-run.png",
+      "store/screenshots/06-win-result.png",
+      "store/screenshots/07-loss-result.png",
+      "store/screenshots/08-controls.png",
+      "store/screenshots/09-touch-gameplay.png",
+      "store/screenshots/10-touch-controls.png"
+    ]
+  },
+  "submitByHand": [
+    "Create the Poki for Developers account, accept the developer terms and privacy addendum.",
+    "Create the game page, choose the rating and fill the form.",
+    "Upload the contents of dist-poki/ and the art from store/.",
+    "Run the Poki Inspector check and pass content moderation.",
+    "Request the first playtest.",
+    "Decide later if rewarded ads fit the game and pick the reward."
+  ]
+}
