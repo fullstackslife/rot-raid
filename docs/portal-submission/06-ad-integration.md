@@ -1,6 +1,6 @@
-# Ad integration next steps
+# Ad integration
 
-No ad SDK is integrated yet. This is on purpose: each portal bans the other portal's code, both SDKs load scripts from external URLs, and the ad rules depend on the account and launch type. Add one adapter per portal, keep the GitHub Pages build clean, and do not load both SDKs in one build.
+Status on 2026-12-27: the adapter and portal builds are done. `src/game/platform.ts` holds one adapter, and each portal build loads only its own SDK. The default web build stays clean with no external requests. This file keeps the portal rules and the exact behaviour of the built adapter. Build commands and checklists are in [07-portal-packages.md](07-portal-packages.md).
 
 Sources checked on 2026-12-24:
 
@@ -33,7 +33,7 @@ Decide the launch path first:
 
 Integration steps for the portal build:
 
-1. Add the SDK v3 script to the head of `index.html` before the game script: `https://sdk.crazygames.com/crazygames-sdk-v3.js`. Call `await window.CrazyGames.SDK.init()` before any other call. On non-CrazyGames domains `init()` can wait up to 7 seconds and then report `disabled`; check `SDK.environment` (`crazygames` or `local`) and skip SDK calls when it is `disabled`.
+1. Add the SDK v3 script to the head of `index.html` before the game script: `https://sdk.crazygames.com/crazygames-sdk-v3.js`. Call `await window.CrazyGames.SDK.init()` before any other call. On non-CrazyGames domains `init()` can wait up to 7 seconds and then report `disabled`; check `SDK.environment` (`local` or `crazygames`) and skip SDK calls when it is `disabled`.
 2. **Game module.** Call `SDK.game.gameplayStart()` when a raid starts or resumes, and `SDK.game.gameplayStop()` on pause, win card, lose card and visibility pause. These events feed CrazyGames metrics and the download-size measurement. Do not fire the same event twice in a row.
 3. **Midgame ad.** Request `SDK.ad.requestAd('midgame', { adStarted, adFinished, adError })` at a natural break only: when the player taps RAID AGAIN or TRY AGAIN on the result card, before the next raid starts. Do not request on the pause, controls or mute buttons, and never during a run. On `adStarted`, mute game audio and block input; on `adFinished` or `adError` (including the `adCooldown` code), restore audio and continue into the next raid. CrazyGames controls ad frequency itself, so no local cooldown timer is needed.
 4. **Rewarded ad (optional, later).** Only on the win or lose card. Rules: not on every loss, do not chain ads, state the reward clearly, keep a same-size alternative, reward only on `adFinished`, never on `adError`. A safe first reward: double the score shown on the win card, one time per run.

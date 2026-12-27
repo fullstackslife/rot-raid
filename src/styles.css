@@ -169,6 +169,11 @@ button {
   gap: calc(var(--u) * 8);
 }
 
+/* Poki SDK pill sits at the top right. Shift the HUD buttons left to keep clear of it. */
+body.platform-poki .hud-actions {
+  right: calc(var(--u) * 14 + 78px);
+}
+
 .icon-btn {
   display: none;
   align-items: center;

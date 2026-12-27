@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build && node scripts/check-dist.mjs",
+    "build:crazygames": "tsc --noEmit && vite build --mode crazygames && node scripts/check-dist.mjs crazygames",
+    "build:poki": "tsc --noEmit && vite build --mode poki && node scripts/check-dist.mjs poki",
+    "build:portals": "npm run build:crazygames && npm run build:poki",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

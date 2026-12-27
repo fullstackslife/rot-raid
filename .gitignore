@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-crazygames
+dist-poki
 .vite
 test-results
 playwright-report

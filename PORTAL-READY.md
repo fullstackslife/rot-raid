@@ -1,6 +1,6 @@
 # Rot Raid portal readiness
 
-Checked on 2026-12-24. Nothing has been submitted. No portal account was created and no terms were accepted.
+Checked on 2026-12-24, portal packages built on 2026-12-27. Nothing has been submitted. No portal account was created and no terms were accepted.
 
 ## Portal art in `store/` (ready to upload)
 
@@ -50,11 +50,13 @@ Notes: Rot Raid has no Daily Challenge mode, so the second preview shows the tra
 ## Done in the repo
 
 - **Clean production build.** `npm run build` runs the type check, Vite build and `scripts/check-dist.mjs`. The guard fails the build if `dist/` has the dev debug API, source maps, Vite dev client code, external URLs, local addresses or missing files. `dist/` holds 15 plain files, 269 kB total.
+- **Portal builds.** `npm run build:crazygames` makes `dist-crazygames/` with only the CrazyGames SDK v3 script. `npm run build:poki` makes `dist-poki/` with only the Poki SDK script. Each build runs its own `check-dist` guard: one allowed SDK URL, the other portal SDK banned, no dev hooks, no source maps, no local addresses, no service worker. `npm run build:portals` runs both.
 - **Fast load.** HTML, JS, CSS and text assets are about 29 kB gzipped in total; the nine sounds are 175 kB. Local preview: about 40 ms DOMContentLoaded and 41 ms load. Real network load time is not measured yet.
-- **Offline cache.** `public/sw.js` caches the page, hashed assets, manifest, favicon and all nine sounds after the first visit. The page is network first and falls back to the cache; assets are cache first. Checked in the browser: after one visit, the game reloads, starts a raid, plays cached sounds and pauses with the network off. If service workers are blocked, the game runs without the cache.
+- **Offline cache.** `public/sw.js` caches the page, hashed assets, manifest, favicon and all nine sounds after the first visit. The page is network first and falls back to the cache; assets are cache first. Checked in the browser: after one visit, the game reloads, starts a raid, plays cached sounds and pauses with the network off. If service workers are blocked, the game runs without the cache. Portal builds do not include or register the service worker.
 - **Movement fix from the capture run.** Sliding along a wall and turning no longer snaps Nib to the far corner of the wall (`moveCircleWithWalls` used exact contact as a hit). Covered by a regression test in `tests/game.test.ts`.
 - **Level pack: 10 tool-puzzle levels.** The title card has a LEVELS button. Levels unlock in order, the best score per level is saved locally, and cleared levels can be replayed. Each level teaches one idea, then later levels combine ideas: push crates out of doorways, plug a Gloop Geyser vent with a crate, jam a Chomp Gate open with a crate, cross the Whirlvine ring while it rests, then combine all of them. Level select shows each level name and its one-line puzzle idea. The classic raid is unchanged and still starts from RAID! or Enter.
-- **No external requests, no ads, no accounts, no tracking.** All files are local. Best score, level pack progress and mute are saved in localStorage with try/catch, so incognito or blocked storage still plays.
+- **No accounts, no tracking.** The web build makes no external requests and has no ads. Portal builds load one portal SDK script for ads and portal events. Best score, level pack progress and mute are saved in localStorage with try/catch, so incognito or blocked storage still plays. When storage is blocked, the title card says the best score will not be kept.
+- **Portal SDK adapter and ad hooks.** `src/game/platform.ts` has one adapter with no-op calls for the web build and portal calls for the CrazyGames and Poki builds. It sends loading finished (Poki), deduplicated gameplay start and stop events, a midgame midroll before retry from a result card, a Poki midroll before pause resume, and a rewarded hook. Game audio mutes during an ad with a flag separate from the saved mute setting, and keys and buttons are blocked until the ad ends. See `docs/portal-submission/07-portal-packages.md`.
 - **In-game name, description and controls page.** The CONTROLS card opens from the title card and the pause card. It shows the Rot Raid name, a one-line description, the control list for the device (keyboard or touch), the goal and the privacy line. BACK, Esc or P closes it; closing from pause keeps the run paused.
 - **16:9 layout at portal sizes.** Checked at 1440x900, 1080x607, 907x510, 800x450, 640x360 and in a real 800x450 iframe. Overlay text is at least 11 px at 800x450 and 640x360. Cards fit without scrolling at 800x450 and on the phone size; the 640x360 controls and level select cards fit too.
 - **Phone and tablet support.** Landscape 844x390 touch checked: tap buttons, drag stick, pause, mute, controls card and the full-screen portrait rotate prompt. Touch controls show only when the primary pointer is coarse.
@@ -68,24 +70,34 @@ Notes: Rot Raid has no Daily Challenge mode, so the second preview shows the tra
 - Create the CrazyGames developer account, accept its terms, make the game page, choose the age rating, upload the build and submit for QA.
 - Create the Poki for Developers account, accept the developer terms and privacy addendum, upload the build, pass content moderation and request the first playtest.
 - Decide whether rewarded ads fit the game and which reward to offer.
-- Upload the portal art from `store/` (screenshots, 16:9 key art, CrazyGames 2:3 and 1:1 covers, Poki 628x628 static and animated thumbnails, 512x512 icon, two 16:9 previews and the 2:3 portrait preview — all ready).
+- Upload the portal art from `store/` (screenshots, 16:9 key art, CrazyGames 2:3 and 1:1 covers, Poki 628x628 static and animated thumbnails, 512x512 icon, two 16:9 previews and the 2:3 portrait preview: all ready).
 - Confirm the age rating answers on each portal form (suggested: PEGI 12 / teen; cartoon slapstick, no blood).
 
-## Not built yet (code work that needs the portal)
+## Built for the portals on 2026-12-27
 
-- CrazyGames SDK and ads: SDK script, init, gameplay start and stop events, midgame ad on retry, optional rewarded ad. Follow `docs/portal-submission/06-ad-integration.md`.
-- Poki SDK and ads: SDK script, init, gameLoadingFinished, gameplay start and stop events, commercialBreak before retry or resume, optional rewardedBreak, and moving the Poki pill or HUD buttons so they do not overlap.
+- **Portal builds:** `dist-crazygames/` and `dist-poki/`, each with one SDK script, checked by `scripts/check-dist.mjs`.
+- **CrazyGames:** SDK init, environment check, gameplay start and stop, midgame ad on retry from a result card, rewarded hook, mute and input block during ads.
+- **Poki:** SDK init, gameLoadingFinished, gameplay start and stop, commercialBreak before retry and before pause resume, rewardedBreak hook, mute and input block, and HUD buttons moved left in the Poki build to clear the Poki pill.
+- **Save and load:** localStorage stays wrapped in try/catch. The title card now tells the player when saving is blocked.
+- **Metadata and art checklist:** `docs/portal-submission/07-portal-packages.md` and `portal/*/submission-metadata.json`.
+
+## Still open (code or checks that need a real device or decision)
+
+- Rewarded ad UI: the adapter hook exists, but the reward is not chosen and no reward button is shown. Gameplay is never gated on an ad.
+- Cloud best score through the CrazyGames `data` module is not added. Save and load stay on localStorage.
 - Real device checks: a real Android phone, an iPhone, a tablet, Safari, Firefox and a Chromebook. All checks so far used headless Chromium on this PC.
-- Optional polish: a hosted privacy policy (only needed if analytics or external links are added), a "best score is not saved" note when storage is blocked, and safe-area padding for notched phones.
+- Optional polish: a hosted privacy policy (only needed if analytics or external links are added), sitelock on CrazyGames, and safe-area padding for notched phones.
 - Portrait play is not supported; portrait phones see a rotate prompt. Poki allows landscape-only games, but portrait support would help mobile reach.
 
 ## How to check the build
 
 ```sh
 cd Desktop/rot-raid
-npm test                 # 89 unit tests: game logic, level pack solver and unlock logic, sounds, portal content, cache list and store art
-npm run build            # type check, production build and clean-build guard
-npm run preview          # serve dist/ on 127.0.0.1:4173
+npm test                  # 89 unit tests: game logic, level pack solver and unlock logic, sounds, portal content, cache list and store art
+npm run build             # type check, web build and clean-build guard
+npm run build:crazygames  # type check, CrazyGames build into dist-crazygames/ and guard
+npm run build:poki        # type check, Poki build into dist-poki/ and guard
+npm run preview           # serve dist/ on 127.0.0.1:4173
 ```
 
 Live site: <https://fullstackslife.github.io/rot-raid/>
@@ -98,3 +110,4 @@ Live site: <https://fullstackslife.github.io/rot-raid/>
 - Features, tags, genre: [docs/portal-submission/04-features-tags-genre.md](docs/portal-submission/04-features-tags-genre.md)
 - Screenshots, thumbnails and preview videos: [docs/portal-submission/05-screenshots.md](docs/portal-submission/05-screenshots.md) and the files in `store/`
 - Ad integration: [docs/portal-submission/06-ad-integration.md](docs/portal-submission/06-ad-integration.md)
+- Portal packages: [docs/portal-submission/07-portal-packages.md](docs/portal-submission/07-portal-packages.md)
